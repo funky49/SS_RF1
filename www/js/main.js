@@ -295,7 +295,7 @@ function renderHumHarmonics(r) {
     li.classList.toggle("on", on);
     li.querySelector(".hl").textContent = h.targetHz ? `${h.targetHz} Hz` : ["50/60", "100/120", "150/180", "200/240"][i];
     const snr = r && h.presence > 0 && Number.isFinite(h.snrDb) ? Math.max(0, h.snrDb) : 0;
-    li.querySelector(".hb i").style.width = `${Math.min(100, (snr / 40) * 100).toFixed(0)}%`;
+    li.querySelector(".hb i").style.width = `${Math.min(100, (snr / 60) * 100).toFixed(0)}%`;
     li.querySelector(".hv").textContent = r && snr >= 3 ? `${snr.toFixed(0)} dB` : "—";
   });
 }
