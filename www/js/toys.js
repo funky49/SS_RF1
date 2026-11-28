@@ -2,6 +2,9 @@ import {
   estimatePitch,
   hzToNote,
   relativeDb,
+  rmsFromTime,
+  toFloatSamples,
+  findEcho,
   BpmTracker,
   DoseMeter,
   PeakHold,
@@ -22,6 +25,14 @@ function speedOfSound(tempC) {
   return 331.3 + 0.606 * tempC;
 }
 
+const escapeHtml = (v) =>
+  String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+/** Clap threshold (normalized peak) that arms the echo measurement. */
+const CLAP_PEAK = 0.3;
+/** Give up when no measurable echo window arrives this long after the clap. */
+const CLAP_TIMEOUT_MS = 500;
+
 export class ToysController {
   constructor(engine) {
     this.engine = engine;
@@ -31,8 +42,9 @@ export class ToysController {
     this.flashAt = 0;
     this.flashArmed = false;
     this.roomArmed = false;
-    this.roomBaseline = 0;
-    this.roomPeakAt = 0;
+    this.roomClapAt = 0;
+    this.activeTool = "info";
+    this.lastToolTick = 0;
     this.detectors = new DetectorsUI(engine);
     this.fbTempC = 20;
     this.lastFlashBang = null;
@@ -86,8 +98,7 @@ export class ToysController {
 
     document.getElementById("room-arm")?.addEventListener("click", () => {
       this.roomArmed = true;
-      this.roomBaseline = 0;
-      this.roomPeakAt = 0;
+      this.roomClapAt = 0;
       this.lastRoom = null;
       document.getElementById("room-result").textContent = "Armed — clap now.";
     });
@@ -119,6 +130,8 @@ export class ToysController {
   }
 
   selectTool(id) {
+    if (!document.querySelector(`.toy-btn[data-tool="${id}"]`)) id = "info";
+    this.activeTool = id;
     document.querySelectorAll(".toy-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.tool === id);
     });
@@ -128,6 +141,7 @@ export class ToysController {
       p.hidden = !on;
     });
     this.detectors?.onToolSelected(id);
+    if (id === "info") this.updateDeviceInfo();
     return id;
   }
 
@@ -160,7 +174,7 @@ export class ToysController {
     const el = document.getElementById("room-result");
     const r = this.lastRoom;
     if (!el || !r) return;
-    el.textContent = `Echo Δt ${r.dt.toFixed(3)} s · ≈ ${formatLength(r.dist)} to reflective surface`;
+    el.textContent = `Echo Δt ${(r.dt * 1000).toFixed(1)} ms · ≈ ${formatLength(r.dist)} to reflective surface`;
   }
 
   updateDeviceInfo() {
@@ -180,108 +194,118 @@ export class ToysController {
           ["UA", navigator.userAgent.slice(0, 80) + "…"],
         ]
       : [["Mic", "not active"]];
-    dl.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+    dl.innerHTML = rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join("");
+  }
+
+  /** True when the TOYS tab is showing and `tool` is the selected tool. */
+  isToolVisible(tool) {
+    return this.activeTool === tool && !document.getElementById("panel-toys")?.hidden;
   }
 
   tick(frame) {
     this.detectors.tick(frame);
     if (!frame) return;
+    const now = performance.now();
+    const gap = now - this.lastToolTick > 1000;
+    this.lastToolTick = now;
+    const samples = frame.timeFloat || frame.time;
+    const rms = rmsFromTime(samples);
+    const db = relativeDb(rms);
 
     // Flash auto-thunder: sudden level jump after flash
-    if (this.flashArmed && this.flashAt) {
-      const rms = frame.time.reduce((s, v) => {
-        const x = (v - 128) / 128;
-        return s + x * x;
-      }, 0);
-      const level = Math.sqrt(rms / frame.time.length);
-      if (performance.now() - this.flashAt > 200 && level > 0.25) {
-        this.resolveFlashBang();
-      }
+    if (this.flashArmed && this.flashAt && now - this.flashAt > 200 && rms > 0.25) {
+      this.resolveFlashBang();
     }
 
-    // Room clap / echo
-    if (this.roomArmed) {
-      let peak = 0;
-      for (let i = 0; i < frame.time.length; i++) {
-        peak = Math.max(peak, Math.abs(frame.time[i] - 128) / 128);
-      }
-      const now = performance.now();
-      if (!this.roomPeakAt && peak > 0.35) {
-        this.roomPeakAt = now;
-        this.roomBaseline = peak;
-        document.getElementById("room-result").textContent = "Clap heard — listening for echo…";
-      } else if (this.roomPeakAt && now - this.roomPeakAt > 30 && peak > this.roomBaseline * 0.35 && peak > 0.12) {
-        const dt = (now - this.roomPeakAt) / 1000;
-        const dist = (speedOfSound(20) * dt) / 2;
-        this.lastRoom = { dt, dist };
-        this._renderRoom();
-        this.roomArmed = false;
-      } else if (this.roomPeakAt && now - this.roomPeakAt > 2500) {
-        document.getElementById("room-result").textContent = "No clear echo detected.";
-        this.roomArmed = false;
-      }
-    }
+    if (this.roomArmed) this._tickRoom(samples, frame.sampleRate, now);
 
-    // RPM from pitch/hum
-    const pitch = estimatePitch(frame.time, frame.sampleRate, 20, 400);
-    const poles = Number(document.getElementById("rpm-poles")?.value || 2);
-    if (pitch.hz > 0) {
-      const rpm = (pitch.hz * 60) / Math.max(1, poles / 2);
-      document.getElementById("rpm-result").textContent =
-        `${pitch.hz.toFixed(1)} Hz · ≈ ${rpm.toFixed(0)} RPM (poles=${poles})`;
-    }
-
-    // Leak / hiss — energy above ~4 kHz
-    const binHz = frame.sampleRate / frame.fftSize;
-    let hiss = 0;
-    let total = 0;
-    for (let i = 0; i < frame.freq.length; i++) {
-      const hz = i * binHz;
-      total += frame.freq[i];
-      if (hz >= 4000) hiss += frame.freq[i];
-    }
-    const ratio = total > 0 ? hiss / total : 0;
-    const hold = this.leakHold.update(ratio);
-    document.getElementById("leak-result").textContent =
-      `HF ratio ${(ratio * 100).toFixed(1)}% · peak hold ${(hold * 100).toFixed(1)}%`;
-    this._drawLeak(ratio, hold);
-
-    // Dose
-    const rms = Math.sqrt(
-      frame.time.reduce((s, v) => {
-        const x = (v - 128) / 128;
-        return s + x * x;
-      }, 0) / frame.time.length
-    );
-    const db = relativeDb(rms);
-    const dose = this.dose.feed(db);
-    if (this.dose.running || this.dose.samples) {
+    // Dose keeps accumulating while running, whichever tab is showing
+    const dose = this.dose.feed(db, now);
+    if ((this.dose.running || this.dose.samples) && this.isToolVisible("dose")) {
       document.getElementById("dose-result").textContent =
         `${db.toFixed(0)} dB · ${dose.hours.toFixed(2)} h · dose≈${dose.dosePct.toFixed(1)}% · ${dose.advice}`;
     }
 
-    // Periodicity
-    if (pitch.hz > 0) {
-      const periodMs = 1000 / pitch.hz;
-      document.getElementById("period-result").textContent =
-        `${pitch.hz.toFixed(2)} Hz · period ${periodMs.toFixed(2)} ms · conf ${(pitch.confidence * 100).toFixed(0)}%`;
+    const pitchTool = ["rpm", "periodicity", "pitch"].find((t) => this.isToolVisible(t));
+    if (pitchTool) {
+      const pitch = estimatePitch(samples, frame.sampleRate, 20, pitchTool === "pitch" ? 2000 : 400);
+      if (pitchTool === "rpm") this._renderRpm(pitch);
+      if (pitchTool === "periodicity") {
+        document.getElementById("period-result").textContent = pitch.hz
+          ? `${pitch.hz.toFixed(2)} Hz · period ${(1000 / pitch.hz).toFixed(2)} ms · clarity ${(pitch.confidence * 100).toFixed(0)}%`
+          : "No clear period";
+      }
+      if (pitchTool === "pitch") {
+        const note = hzToNote(pitch.hz);
+        document.getElementById("pitch-result").textContent = pitch.hz
+          ? `${pitch.hz.toFixed(1)} Hz · ${note.name}${note.octave} (${note.cents >= 0 ? "+" : ""}${note.cents}¢)`
+          : "—";
+        this._drawPitch(pitch.hz, note);
+      }
     }
 
-    // Pitch / note
-    const note = hzToNote(pitch.hz);
-    const pitchEl = document.getElementById("pitch-result");
-    if (pitchEl) {
-      pitchEl.textContent = pitch.hz
-        ? `${pitch.hz.toFixed(1)} Hz · ${note.name}${note.octave} (${note.cents >= 0 ? "+" : ""}${note.cents}¢)`
-        : "—";
+    if (this.isToolVisible("leak")) {
+      const binHz = frame.sampleRate / frame.fftSize;
+      let hiss = 0;
+      let total = 0;
+      for (let i = 0; i < frame.freq.length; i++) {
+        total += frame.freq[i];
+        if (i * binHz >= 4000) hiss += frame.freq[i];
+      }
+      const ratio = total > 0 ? hiss / total : 0;
+      const hold = this.leakHold.update(ratio);
+      document.getElementById("leak-result").textContent =
+        `HF ratio ${(ratio * 100).toFixed(1)}% · peak hold ${(hold * 100).toFixed(1)}%`;
+      this._drawLeak(ratio, hold);
     }
-    this._drawPitch(pitch.hz, note);
 
-    // BPM
-    const auto = this.bpm.feed(frame.freq);
-    this._renderBpm(auto, this.bpm.tapBpm());
+    if (this.isToolVisible("bpm")) {
+      if (gap) this.bpm.resetFlux();
+      const auto = this.bpm.feed(frame.freq, now);
+      this._renderBpm(auto, this.bpm.tapBpm());
+    }
+  }
 
-    // Device info refresh occasionally handled by main
+  /** Waits until the clap has scrolled into the first quarter of the window, then looks for its echo. */
+  _tickRoom(samples, sampleRate, now) {
+    const x = toFloatSamples(samples);
+    let p = 0;
+    for (let i = 1; i < x.length; i++) if (Math.abs(x[i]) > Math.abs(x[p])) p = i;
+    const peak = Math.abs(x[p]);
+    const el = document.getElementById("room-result");
+    if (!this.roomClapAt) {
+      if (peak < CLAP_PEAK) return;
+      this.roomClapAt = now;
+      el.textContent = "Clap heard — listening for echo…";
+    }
+    if (peak >= CLAP_PEAK && p <= x.length * 0.25) {
+      const echo = findEcho(x, sampleRate);
+      this.roomArmed = false;
+      this.roomClapAt = 0;
+      if (!echo) {
+        el.textContent = "No clear echo detected — try a sharper clap, nearer a wall, in a quieter room.";
+        return;
+      }
+      this.lastRoom = { dt: echo.delaySec, dist: (speedOfSound(this.fbTempC) * echo.delaySec) / 2 };
+      this._renderRoom();
+    } else if (now - this.roomClapAt > CLAP_TIMEOUT_MS) {
+      this.roomArmed = false;
+      this.roomClapAt = 0;
+      el.textContent = "No clear echo detected — try a sharper clap, nearer a wall, in a quieter room.";
+    }
+  }
+
+  _renderRpm(pitch) {
+    const input = document.getElementById("rpm-poles");
+    const raw = Math.round(Number(input?.value));
+    const poles = Number.isFinite(raw) && raw >= 1 ? raw : 2;
+    const el = document.getElementById("rpm-result");
+    if (!pitch.hz) {
+      el.textContent = "No steady hum";
+      return;
+    }
+    const rpm = (pitch.hz * 60) / (poles / 2);
+    el.textContent = `${pitch.hz.toFixed(1)} Hz · ≈ ${rpm.toFixed(0)} RPM (poles=${poles})`;
   }
 
   _renderBpm(auto, tap) {

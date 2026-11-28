@@ -37,6 +37,7 @@ export class DetectorsUI {
     this.envelopeRate = 0;
     this.lastMq = 0;
     this.lastAc = 0;
+    this.lastTickAt = 0;
     this.prevMqLevel = "none";
     this.lastAlertAt = -1e9;
     this.mqLog = [];
@@ -73,6 +74,12 @@ export class DetectorsUI {
     const ac = panelActive("aircraft");
     if (!mq && !ac) return;
     const now = performance.now();
+    // Coming back after a pause (other tab, screen off, mic restarted): drop history from before the gap.
+    if (now - this.lastTickAt > 1000) {
+      this.onToolSelected("mosquito");
+      this.onToolSelected("aircraft");
+    }
+    this.lastTickAt = now;
     if (!frame) {
       if (mq) this._idle("mq");
       if (ac) this._idle("ac");
