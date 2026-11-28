@@ -7,9 +7,35 @@ Repo: [funky49/SS_RF1](https://github.com/funky49/SS_RF1) (Sound Seer refactor).
 ## Features
 
 - **Top strip** — live mic waveform  
-- **DATA** — dB, RMS, peak (+ hold), pitch/note, ZCR, spectral centroid, loudness with real-world comparisons, mic disclaimer, multi-mic best-input picker  
-- **GRAPH** — waveform, oscilloscope, FFT bars, spectrogram, circular/radial, waterfall; zoom presets; frequency band color markers; frequency-axis zoom/pan and band zoom buttons; fullscreen + portrait  
+- **DATA** — dB, RMS, peak (+ hold), pitch/note, ZCR, spectral centroid, **mains hum (50 / 60 Hz)**, loudness with real-world comparisons, mic disclaimer, multi-mic best-input picker; "What do these mean?" shows a definition under every value  
+- **GRAPH** — waveform, oscilloscope, FFT bars, spectrogram, circular/radial, waterfall; zoom presets; frequency band color markers; frequency-axis zoom/pan and band zoom buttons; fullscreen + portrait (View / Zoom / Exit stay on screen in fullscreen; Esc also exits); the part of a view above Nyquist is shaded  
 - **TOYS** — Settings (units: Metric / American), mic/device info, sound toys (sweep, Quindar, bird, noise+HPF), flash-to-bang, room size, RPM, leak/hiss, loudness dose, periodicity, pitch/note, BPM (auto + tap), **mosquito detector**, **approaching-aircraft detector**
+
+### DATA values
+
+Tap **What do these mean?** on the DATA tab to show these definitions in the app (hover the labels on desktop).
+
+| Value | What it is |
+|-------|------------|
+| Level (dB) | RMS of the last ~85 ms window in decibels, offset so digital full scale ≈ 94 dB. Relative, not calibrated SPL; +6 dB ≈ twice the amplitude. Hold = recent maximum. |
+| RMS | Root-mean-square amplitude (0–1, 1 = full scale); a full-scale sine reads 0.707. |
+| Peak | Largest absolute sample in the window (0–1); near 1.0 = clipping. |
+| Pitch / note | Fundamental frequency (20 Hz–2 kHz) from normalized autocorrelation (McLeod NSDF: first strong repeat, parabolic interpolation), nearest note and cents. "—" for noise, silence or sounds with no clear period. Two tones share one period at their common divisor (40 + 60 Hz → 20 Hz). |
+| ZCR | Zero crossings per sample (≈ 2·f ÷ sample rate for a tone, shown as Hz below the value). Low for bass/tones, high for hiss. |
+| Centroid | Spectral centroid: magnitude-weighted mean frequency ("brightness"). |
+| Mains hum | 50 Hz vs 60 Hz power-line hum and its harmonics; see below. |
+
+DATA uses `getFloatTimeDomainData` (byte data only as a fallback) so quiet signals keep their resolution.
+
+### Mains hum detector (DATA)
+
+Looks for narrow, steady tones at 50 or 60 Hz and their harmonics (100/120, 150/180, 200/240 Hz). DSP lives in `www/js/hum.js` (pure, unit tested in `tests/hum.test.mjs`).
+
+- A dedicated `AnalyserNode` (fftSize 32768 ≈ 0.68 s at 48 kHz) supplies a contiguous float window every 250 ms. It is low-passed (Blackman-windowed sinc) and decimated to ~3 kHz, then Goertzel filters probe a 0.2 Hz grid around each harmonic (±0.5 Hz at 50/60 Hz, wider for higher harmonics) through a Hann window. The main 4096-point analyser (11.7 Hz bins) is too coarse to tell 50 from 60 Hz.
+- Each harmonic is compared with its local noise floor (median of probes 7–10 Hz away, measured through a Blackman-Harris window so a strong hum's own leakage does not lift it) and must beat everything 3–6 Hz around it (rejects window side lobes of a nearby tone such as 55 Hz). It counts as present at ≥ 10 dB above the floor.
+- Stability: a family (50 or 60) counts once its harmonics stay present in ≥ 70 % of the analyses over ~1.25 s at a steady frequency (±0.3 Hz). **possible** = one harmonic, **likely** = two or more at ≥ 12 dB. If both families are steady at similar strength the mains frequency reads **ambiguous**.
+- Shows status, mains frequency, the measured fundamental (from the strongest harmonic ÷ its number), the hum level above the noise floor (strongest harmonic) and a bar per harmonic.
+- Phone mics and noise suppression / high-pass filters often remove the 50/60 Hz fundamental itself, so the harmonics count as much as the fundamental (a lone 100 Hz tone reads "possible, 50 Hz"). Musical notes near a harmonic (e.g. G2 98 Hz, D3 146.8 Hz) and tones 3–5 Hz off are rejected in the tests, but a steady machine tone that happens to sit on 100/120 Hz will still read as hum.
 
 ### Mosquito + aircraft detectors (TOYS)
 
@@ -102,7 +128,7 @@ npx cap open android
 |--------|---------|
 | `npm start` | Zero-dependency static server for `www` on port 4173 (prints local + LAN URLs) |
 | `npm run serve` | Same as `npm start` |
-| `npm test` | Node unit tests (`tests/*.test.js`, `tests/*.test.mjs`; Node 18+) |
+| `npm test` | Node unit tests (`tests/*.test.js`, `tests/*.test.mjs`; Node 18+): metrics/pitch, hum detector, detectors, scope, spectrum resolution, units |
 | `npm run cap:sync` | Copy web assets into Android project |
 | `npm run cap:open:android` | Open Android Studio |
 
@@ -125,6 +151,17 @@ onUnitsChange(() => render());                             // live updates
 ```
 
 In HTML, `<span data-unit="temperature">°C</span>` is relabelled automatically (`temperature`, `length`, `distance`, `speed`). Run the unit tests with `npm test`.
+
+### TOYS notes
+
+- Pitch / note, periodicity and RPM use the same pitch estimator as DATA (pitch finder 20 Hz–2 kHz, RPM/periodicity 20–400 Hz). Tools only compute while their panel is visible; the loudness dose keeps accumulating in the background while running.
+- **Room size** waits until the clap has scrolled into the first quarter of the 4096-sample window, then measures the delay to the first echo that rises out of the clap's decay (`findEcho` in `metrics.js`), so it reaches surfaces up to ~14 m away.
+- **Loudness dose** uses the NIOSH rule (100 % = 8 h at 85 dB, 3 dB exchange rate, nothing counted below 80 dB). Gaps longer than 1 s (mic off, screen off) are not counted.
+- **RPM** = 120 × hum frequency ÷ poles; for N pulses per revolution enter 2 × N.
+
+### Build stamp
+
+TOYS → Settings shows the build. `www/build-info.json` is committed with placeholder values (so local runs do not 404) and the Pages workflow overwrites it with the commit SHA and date at deploy time.
 
 ## Disclaimer
 
