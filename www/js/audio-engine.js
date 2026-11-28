@@ -31,8 +31,11 @@ export class AudioEngine {
     this.specAnalyser = null;
     this.specFrame = null;
     this.specPulledAt = 0;
+    this.humAnalyser = null;
+    this.humWindow = null;
     this.genNodes = [];
     this.onDeviceChange = null;
+    this.onStreamEnded = null;
   }
 
   get sampleRate() {
@@ -153,6 +156,19 @@ export class AudioEngine {
     this.source.connect(this.specAnalyser);
     this.specFrame = null;
 
+    // Mains hum detector: a long contiguous time window (32768 samples ≈ 0.68 s at 48 kHz) gives
+    // the sub-Hz resolution needed to tell 50 Hz from 60 Hz. Only its time-domain data is read.
+    this.humAnalyser = this.ctx.createAnalyser();
+    this.humAnalyser.fftSize = 32768;
+    this.source.connect(this.humAnalyser);
+    this.humWindow = new Float32Array(this.humAnalyser.fftSize);
+
+    for (const t of stream.getAudioTracks()) {
+      t.addEventListener("ended", () => {
+        if (this.stream === stream) this.onStreamEnded?.();
+      });
+    }
+
     const bins = this.analyser.frequencyBinCount;
     this.timeData = new Uint8Array(this.analyser.fftSize);
     this.timeFloat = new Float32Array(this.analyser.fftSize);
@@ -184,6 +200,11 @@ export class AudioEngine {
       this.specAnalyser = null;
       this.specFrame = null;
     }
+    if (this.humAnalyser) {
+      try { this.humAnalyser.disconnect(); } catch { /* */ }
+      this.humAnalyser = null;
+      this.humWindow = null;
+    }
     if (this.stream) {
       this.stream.getTracks().forEach((t) => t.stop());
       this.stream = null;
@@ -213,6 +234,27 @@ export class AudioEngine {
       fftSize: this.analyser.fftSize,
       binCount: this.analyser.frequencyBinCount,
     };
+  }
+
+  /** Latest ~0.7 s of float samples for the hum detector, or null when the mic is off. */
+  pullHumWindow() {
+    const a = this.humAnalyser;
+    if (!a || !this.humWindow) return null;
+    if (a.getFloatTimeDomainData) {
+      a.getFloatTimeDomainData(this.humWindow);
+    } else {
+      const bytes = new Uint8Array(a.fftSize);
+      a.getByteTimeDomainData(bytes);
+      for (let i = 0; i < bytes.length; i++) this.humWindow[i] = (bytes[i] - 128) / 128;
+    }
+    return this.humWindow;
+  }
+
+  /** Resume a context the browser suspended (tab in background, phone call, screen lock). */
+  async resumeIfSuspended() {
+    if (this.ctx && this.ctx.state !== "running" && this.ctx.state !== "closed") {
+      try { await this.ctx.resume(); } catch { /* needs a user gesture; the mic button retries */ }
+    }
   }
 
   /**
