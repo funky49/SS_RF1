@@ -42,74 +42,257 @@ export function compareLoudness(approxDb) {
   return `~${best.db} dB · ${best.label}`;
 }
 
-export function rmsFromTime(timeBytes) {
-  let sum = 0;
-  for (let i = 0; i < timeBytes.length; i++) {
-    const v = (timeBytes[i] - 128) / 128;
-    sum += v * v;
-  }
-  return Math.sqrt(sum / timeBytes.length);
+/**
+ * Time-domain samples as floats in -1..1. Float32Array input (getFloatTimeDomainData) is returned
+ * as is; Uint8Array input (getByteTimeDomainData, 128 = 0) is converted.
+ */
+export function toFloatSamples(data) {
+  if (!(data instanceof Uint8Array)) return data;
+  const out = new Float32Array(data.length);
+  for (let i = 0; i < data.length; i++) out[i] = (data[i] - 128) / 128;
+  return out;
 }
 
-export function peakFromTime(timeBytes) {
+export function rmsFromTime(data) {
+  const x = toFloatSamples(data);
+  if (!x.length) return 0;
+  let sum = 0;
+  for (let i = 0; i < x.length; i++) sum += x[i] * x[i];
+  return Math.sqrt(sum / x.length);
+}
+
+export function peakFromTime(data) {
+  const x = toFloatSamples(data);
   let peak = 0;
-  for (let i = 0; i < timeBytes.length; i++) {
-    const v = Math.abs((timeBytes[i] - 128) / 128);
+  for (let i = 0; i < x.length; i++) {
+    const v = Math.abs(x[i]);
     if (v > peak) peak = v;
   }
   return peak;
 }
 
-export function zcrFromTime(timeBytes) {
+/**
+ * Zero crossings per sample (0..1), counted around the window mean so DC offset and the 8-bit
+ * byte path's 127/128 flicker in silence do not count as crossings.
+ */
+export function zcrFromTime(data) {
+  const x = toFloatSamples(data);
+  const n = x.length;
+  if (n < 2) return 0;
+  let mean = 0;
+  for (let i = 0; i < n; i++) mean += x[i];
+  mean /= n;
+  const hyst = 1 / 256;
   let crosses = 0;
-  let prev = timeBytes[0] - 128;
-  for (let i = 1; i < timeBytes.length; i++) {
-    const cur = timeBytes[i] - 128;
-    if ((prev >= 0 && cur < 0) || (prev < 0 && cur >= 0)) crosses++;
-    prev = cur;
+  let state = 0;
+  for (let i = 0; i < n; i++) {
+    const v = x[i] - mean;
+    const s = v > hyst ? 1 : v < -hyst ? -1 : 0;
+    if (s && s !== state) {
+      if (state) crosses++;
+      state = s;
+    }
   }
-  return crosses / timeBytes.length;
+  return crosses / n;
 }
 
-export function spectralCentroid(freqBytes, sampleRate, fftSize) {
+/**
+ * Spectral centroid (Hz): magnitude-weighted mean frequency. Takes the dB spectrum from
+ * getFloatFrequencyData (converted to linear magnitude), or a byte spectrum as a fallback
+ * (byte values are dB-scaled, which biases the result upward).
+ */
+export function spectralCentroid(spectrum, sampleRate, fftSize) {
   const binHz = sampleRate / fftSize;
+  const isDb = spectrum instanceof Float32Array || spectrum instanceof Float64Array;
   let num = 0;
   let den = 0;
-  for (let i = 0; i < freqBytes.length; i++) {
-    const mag = freqBytes[i];
+  for (let i = 1; i < spectrum.length; i++) {
+    const v = spectrum[i];
+    const mag = isDb ? (Number.isFinite(v) ? Math.pow(10, v / 20) : 0) : v;
     num += mag * i * binHz;
     den += mag;
   }
   return den > 0 ? num / den : 0;
 }
 
-/** Autocorrelation pitch estimate (Hz). */
-export function estimatePitch(timeBytes, sampleRate, minHz = 50, maxHz = 1500) {
-  const n = timeBytes.length;
-  const buf = new Float32Array(n);
-  for (let i = 0; i < n; i++) buf[i] = (timeBytes[i] - 128) / 128;
-
-  const minLag = Math.floor(sampleRate / maxHz);
-  const maxLag = Math.min(n - 1, Math.floor(sampleRate / minHz));
-  let bestLag = 0;
-  let bestCorr = 0;
-
-  for (let lag = minLag; lag <= maxLag; lag++) {
-    let corr = 0;
-    let norm = 0;
-    for (let i = 0; i < n - lag; i++) {
-      corr += buf[i] * buf[i + lag];
-      norm += buf[i] * buf[i];
-    }
-    const c = norm > 0 ? corr / norm : 0;
-    if (c > bestCorr) {
-      bestCorr = c;
-      bestLag = lag;
+/** In-place iterative radix-2 FFT (length must be a power of two). */
+export function fftInPlace(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      let t = re[i]; re[i] = re[j]; re[j] = t;
+      t = im[i]; im[i] = im[j]; im[j] = t;
     }
   }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (-2 * Math.PI) / len;
+    const wr = Math.cos(ang);
+    const wi = Math.sin(ang);
+    const half = len >> 1;
+    for (let i = 0; i < n; i += len) {
+      let cr = 1;
+      let ci = 0;
+      for (let k = 0; k < half; k++) {
+        const a = i + k;
+        const b = a + half;
+        const tr = re[b] * cr - im[b] * ci;
+        const ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr;
+        im[b] = im[a] - ti;
+        re[a] += tr;
+        im[a] += ti;
+        const ncr = cr * wr - ci * wi;
+        ci = cr * wi + ci * wr;
+        cr = ncr;
+      }
+    }
+  }
+}
 
-  if (bestCorr < 0.3 || bestLag === 0) return { hz: 0, confidence: bestCorr };
-  return { hz: sampleRate / bestLag, confidence: bestCorr };
+let acScratch = null;
+
+/**
+ * Normalized square difference function (McLeod "NSDF") for lags 0..maxLag:
+ * n(τ) = 2·Σ x[i]x[i+τ] / Σ (x[i]² + x[i+τ]²), in -1..1, 1 = the waveform repeats exactly after τ.
+ * The autocorrelation is computed with an FFT, so a 4096-sample window costs ~1 ms.
+ */
+export function nsdf(x, maxLag) {
+  const n = x.length;
+  let size = 1;
+  while (size < n + maxLag + 1) size <<= 1;
+  if (!acScratch || acScratch.re.length !== size) {
+    acScratch = { re: new Float64Array(size), im: new Float64Array(size) };
+  }
+  const { re, im } = acScratch;
+  re.fill(0);
+  im.fill(0);
+  let mean = 0;
+  for (let i = 0; i < n; i++) mean += x[i];
+  mean /= n;
+  for (let i = 0; i < n; i++) re[i] = x[i] - mean;
+  const xd = Float64Array.from(re.subarray(0, n));
+  fftInPlace(re, im);
+  for (let k = 0; k < size; k++) {
+    re[k] = re[k] * re[k] + im[k] * im[k];
+    im[k] = 0;
+  }
+  // The power spectrum is real and even, so the forward FFT equals size × the inverse FFT.
+  fftInPlace(re, im);
+  const out = new Float64Array(maxLag + 1);
+  let m = 0;
+  for (let i = 0; i < n; i++) m += 2 * xd[i] * xd[i];
+  for (let tau = 0; tau <= maxLag; tau++) {
+    if (tau > 0) m -= xd[tau - 1] * xd[tau - 1] + xd[n - tau] * xd[n - tau];
+    out[tau] = m > 1e-12 ? (2 * re[tau]) / size / m : 0;
+  }
+  return out;
+}
+
+/**
+ * Fundamental frequency by the McLeod pitch method: take the highest point of each positive NSDF
+ * lobe after the first zero crossing ("key maxima") and pick the *first* one reaching `threshold`
+ * × the best, refined by parabolic interpolation. Picking the first strong repeat (not the global
+ * maximum) avoids both the tiny-lag artefact and octave-down errors. Accepts float or byte samples.
+ * Returns { hz: 0 } when the window is silent, aperiodic (clarity < minClarity) or the pitch lies
+ * outside [minHz, maxHz]. Two tones share one period at their common divisor (40 + 60 Hz → 20 Hz).
+ */
+export function estimatePitch(data, sampleRate, minHz = 20, maxHz = 2000, { threshold = 0.9, minClarity = 0.5 } = {}) {
+  const none = { hz: 0, confidence: 0 };
+  const x = toFloatSamples(data);
+  const n = x.length;
+  if (n < 64) return none;
+  let mean = 0;
+  for (let i = 0; i < n; i++) mean += x[i];
+  mean /= n;
+  let energy = 0;
+  for (let i = 0; i < n; i++) energy += (x[i] - mean) * (x[i] - mean);
+  if (!(energy / n > 1e-10)) return none;
+
+  const minLag = Math.max(2, Math.floor(sampleRate / maxHz));
+  const maxLag = Math.min(Math.floor(n * 0.75), Math.ceil((1.05 * sampleRate) / minHz));
+  if (maxLag <= minLag + 2) return none;
+  const d = nsdf(x, maxLag + 1);
+
+  const keys = [];
+  let tau = 1;
+  while (tau <= maxLag && d[tau] > 0) tau++;
+  let best = -1;
+  for (; tau <= maxLag; tau++) {
+    if (d[tau] > 0) {
+      if (best < 0 || d[tau] > d[best]) best = tau;
+    } else if (best >= 0) {
+      keys.push(best);
+      best = -1;
+    }
+  }
+  if (best >= 0 && d[best] >= d[best + 1]) keys.push(best);
+  if (!keys.length) return none;
+
+  let top = 0;
+  for (const k of keys) top = Math.max(top, d[k]);
+  const pick = keys.find((k) => d[k] >= threshold * top);
+  if (pick == null || pick < minLag) return { hz: 0, confidence: Math.max(0, top) };
+
+  const a = d[pick - 1];
+  const b = d[pick];
+  const c = d[pick + 1];
+  const denom = a - 2 * b + c;
+  const delta = denom < 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (a - c)) / denom)) : 0;
+  const clarity = Math.min(1, b - 0.25 * (a - c) * delta);
+  const hz = sampleRate / (pick + delta);
+  if (clarity < minClarity || hz < minHz * 0.97 || hz > maxHz) return { hz: 0, confidence: Math.max(0, clarity) };
+  return { hz, confidence: clarity };
+}
+
+/**
+ * Delay (s) from a clap to its first distinct echo inside one time-domain window, or null.
+ * Finds the clap peak, waits until the direct sound's envelope has decayed below `decay` × peak,
+ * then takes the strongest later envelope peak if it reaches `minRatio` × peak. Needs the clap
+ * near the start of the window (the window length bounds the measurable distance).
+ */
+export function findEcho(data, sampleRate, { decay = 0.25, minRatio = 0.2, minDelayMs = 3 } = {}) {
+  const x = toFloatSamples(data);
+  const n = x.length;
+  const win = Math.max(1, Math.round(sampleRate * 0.0005));
+  const env = new Float32Array(n);
+  let acc = 0;
+  for (let i = 0; i < n; i++) {
+    acc += Math.abs(x[i]);
+    if (i >= win) acc -= Math.abs(x[i - win]);
+    env[i] = acc / Math.min(i + 1, win);
+  }
+  let p = 0;
+  for (let i = 1; i < n; i++) if (env[i] > env[p]) p = i;
+  const peak = env[p];
+  if (!(peak > 0)) return null;
+  let i = p;
+  while (i < n && env[i] > decay * peak) i++;
+  i = Math.max(i, p + Math.round((minDelayMs / 1000) * sampleRate));
+  if (i >= n) return null;
+  // An echo must rise clearly out of the decaying tail (≥ 1.5 × the lowest point before it).
+  const rises = new Float32Array(n);
+  let lo = env[i];
+  let strongest = 0;
+  for (let k = i; k < n; k++) {
+    if (env[k] < lo) lo = env[k];
+    if (env[k] >= 1.5 * lo && env[k] >= minRatio * peak) {
+      rises[k] = env[k];
+      strongest = Math.max(strongest, env[k]);
+    }
+  }
+  if (!strongest) return null;
+  let e = -1;
+  for (let k = i; k < n; k++) {
+    if (rises[k] >= 0.7 * strongest) {
+      e = k;
+      while (e + 1 < n && env[e + 1] >= env[e]) e++;
+      break;
+    }
+  }
+  return { delaySec: (e - p) / sampleRate, ratio: env[e] / peak, clapIndex: p, echoIndex: e };
 }
 
 export function hzToNote(hz) {
@@ -124,14 +307,17 @@ export function hzToNote(hz) {
 
 /** Map relative RMS to approximate dB SPL-ish scale for UI (uncalibrated). */
 export function relativeDb(rms) {
-  if (rms <= 1e-8) return -80;
+  if (!(rms > 1e-8)) return -80;
   // Assume full-scale ~94 dB-ish for phone mic ballpark; offset for display
   const dbfs = 20 * Math.log10(rms);
   return Math.max(-80, Math.min(120, dbfs + 94));
 }
 
+export const ZOOM_PRESETS = ["20-80", "80-3000", "20-20000", "20-64000"];
+
 export function parseZoom(zoom) {
-  const [a, b] = zoom.split("-").map(Number);
+  const [a, b] = String(zoom).split("-").map(Number);
+  if (!(a >= 0) || !(b > a)) return { minHz: 20, maxHz: 20000 };
   return { minHz: a, maxHz: b };
 }
 
@@ -159,6 +345,11 @@ export class PeakHold {
   }
 }
 
+/** A pause longer than this between taps starts a new tap sequence. */
+const TAP_RESET_MS = 2500;
+/** Onsets older than this are forgotten, so a pause does not blend old and new tempos. */
+const ONSET_WINDOW_MS = 10000;
+
 /** Simple onset-flux BPM estimator */
 export class BpmTracker {
   constructor() {
@@ -171,8 +362,9 @@ export class BpmTracker {
     this.tapTimes = [];
   }
 
-  tap() {
-    const t = performance.now();
+  tap(t = performance.now()) {
+    const last = this.tapTimes[this.tapTimes.length - 1];
+    if (last != null && t - last > TAP_RESET_MS) this.tapTimes = [];
     this.tapTimes.push(t);
     if (this.tapTimes.length > 12) this.tapTimes.shift();
     return this.tapBpm();
@@ -189,7 +381,7 @@ export class BpmTracker {
     return Math.round(60000 / avg);
   }
 
-  feed(freqBytes) {
+  feed(freqBytes, t = performance.now()) {
     let energy = 0;
     // Focus mid-high for onsets
     const start = Math.floor(freqBytes.length * 0.05);
@@ -197,10 +389,10 @@ export class BpmTracker {
     for (let i = start; i < end; i++) energy += freqBytes[i];
     energy /= end - start;
 
+    while (this.onsets.length && t - this.onsets[0] > ONSET_WINDOW_MS) this.onsets.shift();
     if (this.prev != null) {
       const flux = Math.max(0, energy - this.prev);
       if (flux > 12) {
-        const t = performance.now();
         if (!this.onsets.length || t - this.onsets[this.onsets.length - 1] > 180) {
           this.onsets.push(t);
           if (this.onsets.length > 24) this.onsets.shift();
@@ -209,6 +401,11 @@ export class BpmTracker {
     }
     this.prev = energy;
     return this.autoBpm();
+  }
+
+  /** Forget the previous frame (after a gap in feeding) so the first new frame is not an onset. */
+  resetFlux() {
+    this.prev = null;
   }
 
   autoBpm() {
@@ -227,27 +424,30 @@ export class BpmTracker {
   }
 }
 
+/** Longest gap (ms) between feeds that is counted; longer gaps (mic off, tab hidden) are skipped. */
+const DOSE_MAX_GAP_MS = 1000;
+
+/**
+ * NIOSH-style noise dose: 100 % = 8 h at 85 dB with a 3 dB exchange rate (each +3 dB halves the
+ * allowed time). Levels below 80 dB are not counted. Gaps longer than DOSE_MAX_GAP_MS between
+ * readings are not counted either, since nothing was measured.
+ */
 export class DoseMeter {
   constructor() {
-    this.running = false;
-    this.startedAt = 0;
-    this.elapsedMs = 0;
-    this.lastTick = 0;
-    this.weightedSum = 0;
-    this.samples = 0;
+    this.reset();
   }
 
-  start() {
+  start(now = performance.now()) {
     if (this.running) return;
     this.running = true;
-    this.lastTick = performance.now();
-    if (!this.startedAt) this.startedAt = this.lastTick;
+    this.lastTick = now;
+    if (!this.startedAt) this.startedAt = now;
   }
 
-  pause() {
+  pause(now = performance.now()) {
     if (!this.running) return;
     this.running = false;
-    this.elapsedMs += performance.now() - this.lastTick;
+    this.elapsedMs += Math.min(DOSE_MAX_GAP_MS, Math.max(0, now - this.lastTick));
   }
 
   reset() {
@@ -259,15 +459,14 @@ export class DoseMeter {
     this.samples = 0;
   }
 
-  feed(approxDb) {
-    if (!this.running) return this.summary(approxDb);
-    const now = performance.now();
-    const dt = (now - this.lastTick) / 1000;
+  feed(approxDb, now = performance.now()) {
+    if (!this.running || !Number.isFinite(approxDb)) return this.summary(approxDb);
+    const gapMs = Math.max(0, now - this.lastTick);
     this.lastTick = now;
-    this.elapsedMs += dt * 1000;
-    // NIOSH-ish exchange: dose grows faster above 85
-    const excess = Math.max(0, approxDb - 85);
-    const weight = Math.pow(2, excess / 3);
+    if (gapMs > DOSE_MAX_GAP_MS) return this.summary(approxDb);
+    const dt = gapMs / 1000;
+    this.elapsedMs += gapMs;
+    const weight = approxDb >= 80 ? Math.pow(2, (approxDb - 85) / 3) : 0;
     this.weightedSum += weight * dt;
     this.samples++;
     return this.summary(approxDb);
@@ -275,7 +474,6 @@ export class DoseMeter {
 
   summary(approxDb) {
     const hours = this.elapsedMs / 3600000;
-    // Rough % of 85 dB 8-hour dose
     const dosePct = Math.min(999, (this.weightedSum / (8 * 3600)) * 100);
     return {
       running: this.running,
