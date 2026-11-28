@@ -44,6 +44,14 @@ test("hum: 60 Hz + harmonics → likely, 60 Hz; never confused with 50 Hz", () =
   assert.ok(res.every((x) => x.r.mains !== 50 && x.r.mains !== "ambiguous"), "never 50 / ambiguous");
 });
 
+test("hum: very strong hum keeps distinct harmonic levels (floor not lifted by window leakage)", () => {
+  const r = final(run(mix(comb(60, [0.05, 0.1, 0.04, 0.02]), bg(22, 0.0005))));
+  const snr = r.harmonics.map((h) => h.snrDb);
+  assert.ok(Math.abs(snr[1] - snr[3] - 20 * Math.log10(0.1 / 0.02)) < 3, JSON.stringify(snr));
+  assert.ok(Math.abs(snr[1] - snr[0] - 20 * Math.log10(0.1 / 0.05)) < 3, JSON.stringify(snr));
+  assert.ok(snr[1] > 60, `top SNR ${snr[1]}`);
+});
+
 test("hum: needs ~1 s of stability before reporting", () => {
   const res = run(mix(comb(60, [0.02, 0.01, 0.006, 0.004]), bg(5)));
   const first = res.find((x) => x.r.status !== "none");

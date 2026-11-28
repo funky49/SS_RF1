@@ -21,10 +21,19 @@ const LOWPASS_HZ = 700;
 /** A harmonic is "present" when it stands this far above its local floor. */
 export const PRESENT_SNR_DB = 10;
 const GRID_STEP_HZ = 0.2;
-/** Floor probes, in multiples of the Hann main-lobe half-width (2 / window seconds). */
-const FLOOR_OFFSETS = [1.4, 1.55, 1.7, 1.85, 2.0, 2.2, 2.4, 2.6];
+/**
+ * Floor probes, in multiples of the Hann main-lobe half-width (2 / window seconds). The floor is
+ * measured through a 4-term Blackman-Harris window (side lobes −92 dB, main lobe ±4 bins = 2
+ * half-widths), so a strong hum's own leakage does not lift its floor.
+ */
+const FLOOR_OFFSETS = [2.3, 2.5, 2.7, 2.9, 3.1, 3.3, 3.5];
 /** Floor probes closer than this (× half-width) to any candidate harmonic are skipped. */
+const FLOOR_EXCLUDE_LOBES = 2.2;
+/** Peak-guard probes closer than this (× half-width) to another candidate harmonic are skipped. */
 const EXCLUDE_LOBES = 1.2;
+/** Equivalent noise bandwidths (bins) to put both windows' noise floors on the same scale. */
+const ENBW_HANN = 1.5;
+const ENBW_BH = 2.0044;
 /** Neighbourhood (× half-width from the peak) the candidate must dominate by DOMINANCE_DB. */
 const NEIGHBOR_OFFSETS = [1.0, 1.25, 1.5, 1.75, 2.0];
 const DOMINANCE_DB = 6;
@@ -121,12 +130,18 @@ export function analyzeHum(samples, sampleRate) {
   for (let i = 0; i < n; i++) mean += data[i];
   mean /= n;
   const xw = new Float64Array(n);
+  const xb = new Float64Array(n);
   let wsum = 0;
+  let bsum = 0;
   let energy = 0;
   for (let i = 0; i < n; i++) {
-    const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1));
+    const ph = (2 * Math.PI * i) / (n - 1);
+    const w = 0.5 - 0.5 * Math.cos(ph);
+    const b = 0.35875 - 0.48829 * Math.cos(ph) + 0.14128 * Math.cos(2 * ph) - 0.01168 * Math.cos(3 * ph);
     xw[i] = (data[i] - mean) * w;
+    xb[i] = (data[i] - mean) * b;
     wsum += w;
+    bsum += b;
     energy += xw[i] * xw[i];
   }
   const windowSec = n / rate;
@@ -135,8 +150,11 @@ export function analyzeHum(samples, sampleRate) {
 
   const scale = 20 * Math.log10(2 / wsum);
   const dbAt = (hz) => 10 * Math.log10(tonePower(xw, rate, hz) + 1e-30) + scale;
+  const floorScale = 20 * Math.log10(2 / bsum) - 10 * Math.log10(ENBW_BH / ENBW_HANN);
+  const floorDbAt = (hz) => 10 * Math.log10(tonePower(xb, rate, hz) + 1e-30) + floorScale;
   const targets = MAINS.flatMap((F) => HARMONICS.map((k) => F * k));
   const exclude = EXCLUDE_LOBES * resolutionHz;
+  const floorExclude = FLOOR_EXCLUDE_LOBES * resolutionHz;
 
   for (const F of MAINS) {
     const fam = families[F];
@@ -169,8 +187,8 @@ export function analyzeHum(samples, sampleRate) {
         for (const sign of [-1, 1]) {
           const f = target + sign * m * resolutionHz;
           if (f < 15 || f > rate * 0.45) continue;
-          if (targets.some((t) => Math.abs(f - t) < exclude)) continue;
-          floorVals.push(dbAt(f));
+          if (targets.some((t) => Math.abs(f - t) < floorExclude)) continue;
+          floorVals.push(floorDbAt(f));
         }
       }
       const floorDb = floorVals.length ? median(floorVals) : -Infinity;
