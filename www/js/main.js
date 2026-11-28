@@ -420,8 +420,11 @@ defsBtn.addEventListener("click", () => {
 showDefs(!!settings.showDefs);
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) engine.resumeIfSuspended();
+  if (document.hidden) engine.suspendWhileHidden();
+  else engine.resumeIfSuspended();
 });
+// A resume without a user gesture can be refused; the next tap anywhere retries it.
+document.addEventListener("pointerdown", () => engine.resumeIfSuspended(), { capture: true, passive: true });
 
 fetch("build-info.json", { cache: "no-store" })
   .then((r) => (r.ok ? r.json() : null))

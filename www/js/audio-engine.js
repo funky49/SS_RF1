@@ -250,6 +250,13 @@ export class AudioEngine {
     return this.humWindow;
   }
 
+  /** Pause audio processing while the page is hidden (nothing reads the analysers then). */
+  async suspendWhileHidden() {
+    if (this.ctx && this.ctx.state === "running") {
+      try { await this.ctx.suspend(); } catch { /* */ }
+    }
+  }
+
   /** Resume a context the browser suspended (tab in background, phone call, screen lock). */
   async resumeIfSuspended() {
     if (this.ctx && this.ctx.state !== "running" && this.ctx.state !== "closed") {
