@@ -39,6 +39,14 @@ jobs:
             echo "::notice title=Pages source is '$build_type'::Set Settings > Pages > Build and deployment > Source to 'GitHub Actions', then re-run this workflow."
           fi
 
+      - name: Stamp build
+        if: steps.source.outputs.build_type == 'workflow'
+        run: |
+          printf '{"sha":"%s","branch":"%s","date":"%s"}\n' \
+            "$(git rev-parse --short HEAD)" "${GITHUB_REF_NAME}" "$(date -u +'%Y-%m-%d %H:%M UTC')" \
+            > www/build-info.json
+          cat www/build-info.json
+
       - if: steps.source.outputs.build_type == 'workflow'
         uses: actions/configure-pages@v5
 

@@ -46,6 +46,12 @@ function resolvePath(urlPath) {
 
 const server = createServer((req, res) => {
   const file = resolvePath(req.url || "/");
+  if (!file && (req.url || "").split("?")[0] === "/favicon.ico") {
+    // The pages declare an inline SVG icon; answer the browser's fallback probe without a 404.
+    res.writeHead(204, { "Cache-Control": "max-age=86400" });
+    res.end();
+    return;
+  }
   if (!file) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Not found");
