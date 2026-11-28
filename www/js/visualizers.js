@@ -149,6 +149,30 @@ function drawRangeReadout(ctx, width, minHz, maxHz) {
   ctx.restore();
 }
 
+/** Shades the part of the view above the Nyquist frequency, where the mic delivers no data. */
+function drawNyquist(ctx, width, height, minHz, maxHz, nyquist, vertical = false) {
+  if (!(maxHz > nyquist)) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const len = vertical ? height : width;
+  const p = freqToX(Math.max(minHz, nyquist), minHz, maxHz, len);
+  ctx.save();
+  ctx.fillStyle = "rgba(11, 18, 16, 0.75)";
+  if (vertical) ctx.fillRect(0, 0, width, height - p);
+  else ctx.fillRect(p, 0, width - p, height);
+  ctx.font = `${10 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.fillStyle = "#8aa396";
+  const label = `above Nyquist (${formatHz(nyquist)} Hz): no data`;
+  if (vertical) {
+    ctx.textBaseline = "bottom";
+    if (height - p > 16 * dpr) ctx.fillText(label, 6 * dpr, height - p - 4 * dpr);
+  } else {
+    ctx.textBaseline = "middle";
+    const tw = ctx.measureText(label).width;
+    if (width - p > tw + 8 * dpr) ctx.fillText(label, p + 6 * dpr, height / 2);
+  }
+  ctx.restore();
+}
+
 export const ALL_BAND_KEY = "all";
 
 export function renderBandButtons(el, onPick) {
@@ -222,6 +246,12 @@ export class VisualizerHost {
     this.zoom = zoom;
     const { minHz, maxHz } = parseZoom(zoom);
     this.presetRange = { minHz, maxHz };
+    if (maxHz !== this.limitMax) {
+      // Scrolling histories only keep bins up to the preset's top; start fresh for the new range.
+      this.specHist = [];
+      this.spectrogram = null;
+      this.waterfallRows = [];
+    }
     this.limitMax = maxHz;
     this.setView(minHz, maxHz, { animate, key: ALL_BAND_KEY });
   }
@@ -343,6 +373,7 @@ export class VisualizerHost {
       this.lastPeaks = null;
     }
 
+    const nyquist = frame.sampleRate / 2;
     switch (this.mode) {
       case "waveform":
         this.drawWaveform(ctx, w, h, frame);
@@ -350,11 +381,13 @@ export class VisualizerHost {
       case "fft":
         drawBandMarkers(ctx, w, h, minHz, maxHz);
         this.drawFft(ctx, w, h, frame, minHz, maxHz);
+        drawNyquist(ctx, w, h, minHz, maxHz, nyquist);
         drawFreqAxis(ctx, w, h, minHz, maxHz);
         drawRangeReadout(ctx, w, minHz, maxHz);
         break;
       case "spectrogram":
         this.drawSpectrogram(ctx, w, h, frame, minHz, maxHz);
+        drawNyquist(ctx, w, h, minHz, maxHz, nyquist, true);
         drawBandMarkers(ctx, w, h, minHz, maxHz, true);
         drawFreqAxis(ctx, w, h, minHz, maxHz, true);
         drawRangeReadout(ctx, w, minHz, maxHz);
@@ -365,6 +398,7 @@ export class VisualizerHost {
         break;
       case "waterfall":
         this.drawWaterfall(ctx, w, h, frame, minHz, maxHz);
+        drawNyquist(ctx, w, h, minHz, maxHz, nyquist);
         drawBandMarkers(ctx, w, h, minHz, maxHz);
         drawFreqAxis(ctx, w, h, minHz, maxHz);
         drawRangeReadout(ctx, w, minHz, maxHz);
@@ -531,9 +565,15 @@ export class VisualizerHost {
     }
   }
 
+  /** Copy of the bins up to the zoom preset's top (all a scrolling history can ever show). */
+  visibleBins(freq, binHz) {
+    const n = Math.min(freq.length, Math.ceil(this.limitMax / binHz) + 2);
+    return freq.slice(0, n);
+  }
+
   drawSpectrogram(ctx, w, h, frame, minHz, maxHz) {
     const binHz = frame.sampleRate / frame.fftSize;
-    this.specHist.push({ data: Uint8Array.from(frame.freq), binHz });
+    this.specHist.push({ data: this.visibleBins(frame.freq, binHz), binHz });
     while (this.specHist.length > Math.max(w, 256)) this.specHist.shift();
 
     const key = `${minHz.toFixed(4)}|${maxHz.toFixed(4)}|${w}|${h}`;
@@ -570,7 +610,7 @@ export class VisualizerHost {
       this.waterfallKey = key;
       for (const row of this.waterfallRows) row.px = resampleSpectrum(row.data, row.binHz, minHz, maxHz, cols);
     }
-    const data = Uint8Array.from(frame.freq);
+    const data = this.visibleBins(frame.freq, binHz);
     this.waterfallRows.unshift({ data, binHz, px: resampleSpectrum(data, binHz, minHz, maxHz, cols) });
     if (this.waterfallRows.length > rows) this.waterfallRows.pop();
 
