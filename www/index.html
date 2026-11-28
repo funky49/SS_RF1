@@ -29,6 +29,7 @@
       </div>
       <canvas id="strip-wave" class="strip-wave" width="800" height="56" aria-label="Live waveform"></canvas>
       <p id="secure-warning" class="secure-warning hidden" role="status"></p>
+      <p id="mic-error" class="secure-warning hidden" role="alert"></p>
     </header>
 
     <nav class="tabs" role="tablist" aria-label="Main">
@@ -47,37 +48,62 @@
 
         <div class="mic-row">
           <label for="mic-select">Input</label>
-          <select id="mic-select"></select>
+          <select id="mic-select"><option value="">Default input</option></select>
           <button id="btn-refresh-mics" class="btn btn-ghost" type="button">Rescan</button>
         </div>
 
-        <div class="metrics-grid">
-          <div class="metric">
+        <div class="data-head">
+          <button id="btn-defs" class="btn btn-ghost btn-small" type="button" aria-expanded="false" aria-controls="metrics-grid">What do these mean?</button>
+        </div>
+
+        <div id="metrics-grid" class="metrics-grid">
+          <div class="metric" title="Relative loudness in decibels (uncalibrated)">
             <span class="metric-label">Level</span>
             <span id="m-db" class="metric-value">— dB</span>
             <span id="m-db-hold" class="metric-hold">hold —</span>
+            <p class="metric-def">Loudness in decibels from the RMS of the last ~85 ms, offset so digital full scale ≈ 94 dB. Relative, not calibrated SPL; +6 dB ≈ twice the amplitude. Hold = recent maximum.</p>
           </div>
-          <div class="metric">
+          <div class="metric" title="Root-mean-square amplitude, 0–1">
             <span class="metric-label">RMS</span>
             <span id="m-rms" class="metric-value">—</span>
+            <p class="metric-def">Root-mean-square amplitude of the waveform (0–1, 1 = full scale): the average energy. A full-scale sine wave reads 0.707.</p>
           </div>
-          <div class="metric">
+          <div class="metric" title="Largest absolute sample, 0–1">
             <span class="metric-label">Peak</span>
             <span id="m-peak" class="metric-value">—</span>
             <span id="m-peak-hold" class="metric-hold">hold —</span>
+            <p class="metric-def">Largest absolute sample in the window (0–1). Values near 1.0 mean the input is clipping. Hold = recent maximum.</p>
           </div>
-          <div class="metric">
+          <div class="metric" title="Fundamental frequency and nearest note">
             <span class="metric-label">Pitch</span>
             <span id="m-pitch" class="metric-value">— Hz</span>
             <span id="m-note" class="metric-hold">—</span>
+            <p class="metric-def">Fundamental frequency (20 Hz–2 kHz): how often the waveform repeats, from normalized autocorrelation, plus the nearest musical note and its offset in cents. Shows — for noise, silence or sounds with no clear period.</p>
           </div>
-          <div class="metric">
+          <div class="metric" title="Zero-crossing rate">
             <span class="metric-label">ZCR</span>
             <span id="m-zcr" class="metric-value">—</span>
+            <span id="m-zcr-hz" class="metric-hold">&nbsp;</span>
+            <p class="metric-def">Zero-crossing rate: how often the waveform changes sign, per sample. Low for bass and pure tones (a tone at f gives ≈ 2·f ÷ sample rate, shown as Hz below), high for hiss and noisy sounds.</p>
           </div>
-          <div class="metric">
+          <div class="metric" title="Spectral centroid (brightness)">
             <span class="metric-label">Centroid</span>
             <span id="m-centroid" class="metric-value">— Hz</span>
+            <p class="metric-def">Spectral centroid: the magnitude-weighted average frequency of the spectrum, a measure of brightness. Low for bass-heavy sound, high for hiss and cymbals.</p>
+          </div>
+          <div id="hum-card" class="metric metric-wide hum-card" data-status="none" title="Mains hum detector (50 / 60 Hz)">
+            <span class="metric-label">Mains hum</span>
+            <div class="hum-row">
+              <span id="m-hum-status" class="hum-badge">—</span>
+              <span id="m-hum-mains" class="metric-value">—</span>
+            </div>
+            <div class="hum-stats">
+              <span>Above floor <b id="m-hum-level">— dB</b></span>
+              <span>Fundamental <b id="m-hum-freq">— Hz</b></span>
+            </div>
+            <ol id="m-hum-harm" class="hum-harm" aria-label="Harmonic strengths above the noise floor"></ol>
+            <p class="metric-def">Narrow, steady tones at the power-line frequency (50 Hz in most of the world, 60 Hz in the Americas and parts of Asia) and its harmonics, from transformers, chargers, lights and ground loops. Needs ~1 s of a stable tone: <em>possible</em> = one harmonic, <em>likely</em> = two or more. The level is the strongest harmonic above the local noise floor; bars show each harmonic.</p>
+            <p class="hint hum-note">Phone mics and noise suppression / high-pass filters often remove the 50/60 Hz fundamental itself, so the harmonics (100/120, 150/180, 200/240 Hz) count too.</p>
           </div>
         </div>
 
@@ -99,31 +125,31 @@
 
       <!-- GRAPH -->
       <section id="panel-graph" class="panel" role="tabpanel" hidden>
-        <div class="graph-toolbar">
-          <label>
-            View
-            <select id="viz-select">
-              <option value="waveform">Waveform</option>
-              <option value="oscilloscope">Oscilloscope</option>
-              <option value="fft">FFT bars</option>
-              <option value="spectrogram">Spectrogram</option>
-              <option value="circular">Circular / radial</option>
-              <option value="waterfall">Waterfall</option>
-            </select>
-          </label>
-          <label>
-            Zoom
-            <select id="zoom-select">
-              <option value="20-80">20–80 Hz</option>
-              <option value="80-3000">80–3000 Hz</option>
-              <option value="20-20000" selected>20 Hz–20 kHz</option>
-              <option value="20-64000">20 Hz–64 kHz</option>
-            </select>
-          </label>
-          <button id="btn-fullscreen" class="btn btn-ghost" type="button">Fullscreen</button>
-          <button id="btn-graph-peak-reset" class="btn btn-ghost" type="button">Reset hold</button>
-        </div>
         <div id="graph-stage" class="graph-stage">
+          <div class="graph-toolbar">
+            <label>
+              View
+              <select id="viz-select">
+                <option value="waveform">Waveform</option>
+                <option value="oscilloscope">Oscilloscope</option>
+                <option value="fft">FFT bars</option>
+                <option value="spectrogram">Spectrogram</option>
+                <option value="circular">Circular / radial</option>
+                <option value="waterfall">Waterfall</option>
+              </select>
+            </label>
+            <label>
+              Zoom
+              <select id="zoom-select">
+                <option value="20-80">20–80 Hz</option>
+                <option value="80-3000">80–3000 Hz</option>
+                <option value="20-20000" selected>20 Hz–20 kHz</option>
+                <option value="20-64000">20 Hz–64 kHz</option>
+              </select>
+            </label>
+            <button id="btn-fullscreen" class="btn btn-ghost" type="button">Fullscreen</button>
+            <button id="btn-graph-peak-reset" class="btn btn-ghost" type="button">Reset hold</button>
+          </div>
           <canvas id="viz-canvas" width="900" height="480" aria-label="Visualizer"></canvas>
           <div id="band-zoom" class="band-zoom" role="toolbar" aria-label="Zoom to frequency band"></div>
         </div>
@@ -139,6 +165,10 @@
               <button class="seg-btn" type="button" data-units-set="metric" aria-pressed="false">Metric</button>
               <button class="seg-btn" type="button" data-units-set="american" aria-pressed="false">American</button>
             </div>
+          </div>
+          <div class="settings-row settings-build">
+            <span class="settings-label">Build</span>
+            <span id="build-info" class="build-info">—</span>
           </div>
         </div>
         <div class="toys-layout">
@@ -190,7 +220,7 @@
 
             <div class="toy-panel" data-tool-panel="room" hidden>
               <h3>Room size (clap / echo)</h3>
-              <p class="hint">Clap once. Measures delay to first strong echo.</p>
+              <p class="hint">Arm, then clap once sharply in a quiet room. Measures the delay from the clap to its first strong echo within one ~85 ms window, so it reaches surfaces up to ~14 m away.</p>
               <div class="btn-row">
                 <button id="room-arm" class="btn" type="button">Arm for clap</button>
                 <button id="room-reset" class="btn btn-ghost" type="button">Reset</button>
@@ -200,9 +230,9 @@
 
             <div class="toy-panel" data-tool-panel="rpm" hidden>
               <h3>RPM from hum</h3>
-              <p class="hint">Point at a motor / fan hum. Assumes fundamental = RPM / poles factor.</p>
-              <label>Poles / pulses per rev
-                <input id="rpm-poles" type="number" value="2" min="1" step="1" />
+              <p class="hint">Point at a motor / fan hum. RPM = 120 × hum frequency ÷ poles (AC motor rule). For a fan or shaft that makes N pulses per revolution (e.g. N blades), enter 2 × N.</p>
+              <label>Poles
+                <input id="rpm-poles" type="number" value="2" min="1" step="1" inputmode="numeric" />
               </label>
               <p id="rpm-result" class="result">—</p>
             </div>

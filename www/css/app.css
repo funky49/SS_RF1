@@ -191,6 +191,8 @@ html, body {
 
 .btn:active { transform: scale(0.98); }
 
+select:disabled { opacity: 0.45; }
+
 .btn-ghost {
   background: transparent;
   border-color: var(--line);
@@ -297,6 +299,100 @@ html, body {
   font-size: 0.75rem;
 }
 
+.metric { min-width: 0; }
+.metric-wide { grid-column: 1 / -1; }
+
+.data-head {
+  display: flex;
+  justify-content: flex-end;
+  margin: -0.4rem 0 0.5rem;
+}
+
+.btn-small { padding: 0.35rem 0.6rem; font-size: 0.75rem; }
+
+.metric-def {
+  display: none;
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.metrics-grid.show-defs .metric-def { display: block; }
+
+.hum-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.7rem;
+}
+
+.hum-badge {
+  padding: 0.15rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+}
+
+.hum-card[data-status="possible"] .hum-badge { color: var(--bg0); background: var(--warn); border-color: var(--warn); }
+.hum-card[data-status="likely"] .hum-badge { color: var(--bg0); background: var(--danger); border-color: var(--danger); }
+
+.hum-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.hum-stats b { color: var(--text); font-weight: 600; }
+
+.hum-harm {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+}
+
+.hum-harm li {
+  display: grid;
+  grid-template-columns: 3.6rem 1fr 3.4rem;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+}
+
+.hum-harm .hb {
+  height: 8px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.hum-harm .hb i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--line);
+  transition: width 0.2s linear;
+}
+
+.hum-harm li.on { color: var(--text); }
+.hum-harm li.on .hb i { background: var(--accent); }
+.hum-harm .hv { text-align: right; }
+
+.hum-note { margin: 0.5rem 0 0; font-size: 0.72rem; }
+
+.build-info { color: var(--muted); font-size: 0.75rem; word-break: break-word; }
+.settings-build { margin-top: 0.4rem; }
+
 .loudness-block {
   margin-top: 1.1rem;
   padding-top: 0.85rem;
@@ -354,7 +450,19 @@ html, body {
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: end;
-  margin-bottom: 0.55rem;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.graph-stage.fullscreen .graph-toolbar {
+  gap: 0.35rem;
+  padding: 0.35rem 0.5rem;
+}
+
+.graph-stage.fullscreen .graph-toolbar .btn,
+.graph-stage.fullscreen .graph-toolbar select {
+  padding: 0.35rem 0.5rem;
 }
 
 .graph-toolbar label {
@@ -445,6 +553,8 @@ html, body {
   flex-direction: column;
   padding: var(--safe-top) 0 var(--safe-bottom);
 }
+
+html.stage-fullscreen, html.stage-fullscreen body { overflow: hidden; }
 
 .graph-stage.fullscreen #viz-canvas {
   flex: 1 1 0;
@@ -813,3 +923,5 @@ label { color: var(--muted); }
 }
 
 .graph-stage.scope-on #viz-canvas { height: min(44vh, 440px); }
+
+.graph-stage.fullscreen .scope-note { display: none; }

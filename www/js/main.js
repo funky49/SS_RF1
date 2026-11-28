@@ -11,7 +11,9 @@ import {
   compareLoudness,
   PeakHold,
   BANDS,
+  ZOOM_PRESETS,
 } from "./metrics.js";
+import { analyzeHum, HumTracker } from "./hum.js";
 import { VisualizerHost, drawStripWave, renderBandButtons } from "./visualizers.js";
 import { attachSpectrumGestures } from "./spectrum-zoom.js";
 import { ToysController } from "./toys.js";
@@ -24,6 +26,11 @@ const viz = new VisualizerHost(document.getElementById("viz-canvas"));
 const toys = new ToysController(engine);
 const dbHold = new PeakHold(0.5);
 const peakHold = new PeakHold(0.4);
+const humTracker = new HumTracker();
+const HUM_INTERVAL_MS = 250;
+let lastHumAt = 0;
+const VIZ_MODES = ["waveform", "oscilloscope", "fft", "spectrogram", "circular", "waterfall"];
+const TABS = ["data", "graph", "toys"];
 
 const els = {
   app: document.getElementById("app"),
@@ -48,6 +55,7 @@ function showApp() {
 }
 
 function setTab(name) {
+  if (!TABS.includes(name)) name = "data";
   document.querySelectorAll(".tab").forEach((t) => {
     const on = t.dataset.tab === name;
     t.classList.toggle("active", on);
@@ -86,30 +94,70 @@ engine.onDeviceChange = (devices, id) => {
   toys.updateDeviceInfo();
 };
 
+function showMicNotice(text) {
+  const el = document.getElementById("mic-error");
+  el.textContent = text;
+  el.classList.toggle("hidden", !text);
+}
+
+function micErrorText(err) {
+  const reason = micUnavailableReason();
+  if (reason) return reason;
+  const name = err?.name || "";
+  if (name === "NotAllowedError" || name === "SecurityError") {
+    return "Microphone access was blocked. Allow the microphone for this site (lock icon in the address bar, or Android Settings → Apps → Chrome → Permissions), then tap Enable mic again.";
+  }
+  if (name === "NotFoundError" || name === "OverconstrainedError") {
+    return "No microphone was found. Plug one in or pick another input, then tap Enable mic.";
+  }
+  if (name === "NotReadableError") {
+    return "The microphone is busy or failed to start (another app may be using it). Close other recording apps and try again.";
+  }
+  return `Could not start the microphone: ${err?.message || err}`;
+}
+
+function setMicButton(state) {
+  els.micBtn.setAttribute("aria-pressed", state === "on" ? "true" : "false");
+  els.micBtn.textContent = state === "on" ? "Mic on" : state === "blocked" ? "Mic blocked" : "Enable mic";
+}
+
+function resetLiveState() {
+  humTracker.reset();
+  lastHumAt = 0;
+  dbHold.reset();
+  peakHold.reset();
+}
+
 async function enableMic() {
   try {
     els.micBtn.disabled = true;
     els.micBtn.textContent = "Starting…";
-    await engine.start(settings.deviceId || "");
-    els.micBtn.setAttribute("aria-pressed", "true");
-    els.micBtn.textContent = "Mic on";
+    await engine.start(loadSettings().deviceId || "");
+    setMicButton("on");
+    showMicNotice("");
+    resetLiveState();
     toys.updateDeviceInfo();
   } catch (err) {
-    console.error(err);
-    els.micBtn.setAttribute("aria-pressed", "false");
-    els.micBtn.textContent = "Mic blocked";
-    const reason = micUnavailableReason();
-    alert(reason || "Microphone permission is required. Allow mic access and try again.\n\n" + (err.message || err));
+    if (!micUnavailableReason()) console.warn("Mic start failed:", err?.name, err?.message);
+    await engine.stop().catch(() => {});
+    setMicButton("blocked");
+    showMicNotice(micErrorText(err));
   } finally {
     els.micBtn.disabled = false;
   }
 }
 
+engine.onStreamEnded = async () => {
+  await engine.stop();
+  setMicButton("off");
+  showMicNotice("The microphone stopped (unplugged, revoked or taken by another app). Tap Enable mic to restart.");
+  toys.updateDeviceInfo();
+};
+
 els.micBtn.addEventListener("click", async () => {
   if (engine.active) {
     await engine.stop();
-    els.micBtn.setAttribute("aria-pressed", "false");
-    els.micBtn.textContent = "Enable mic";
+    setMicButton("off");
     toys.updateDeviceInfo();
     return;
   }
@@ -135,7 +183,8 @@ els.refreshMics.addEventListener("click", async () => {
     }
   }
   const devices = await engine.listMics();
-  const best = settings.deviceId || engine.pickBestDevice(devices);
+  const saved = loadSettings().deviceId;
+  const best = devices.some((d) => d.deviceId === saved) ? saved : engine.pickBestDevice(devices);
   fillMicSelect(devices, best);
 });
 
@@ -143,6 +192,8 @@ document.querySelectorAll(".tab").forEach((tab) => {
   tab.addEventListener("click", () => setTab(tab.dataset.tab));
 });
 
+if (!VIZ_MODES.includes(settings.viz)) settings.viz = "fft";
+if (!ZOOM_PRESETS.includes(settings.zoom)) settings.zoom = "20-20000";
 els.vizSelect.value = settings.viz;
 els.zoomSelect.value = settings.zoom;
 viz.setMode(settings.viz);
@@ -173,8 +224,14 @@ function syncBandButtons() {
 viz.onActiveBandChange = syncBandButtons;
 syncBandButtons();
 
+function syncZoomEnabled() {
+  els.zoomSelect.disabled = !viz.freqAxis();
+}
+syncZoomEnabled();
+
 els.vizSelect.addEventListener("change", () => {
   viz.setMode(els.vizSelect.value);
+  syncZoomEnabled();
   saveSettings({ viz: els.vizSelect.value });
 });
 els.zoomSelect.addEventListener("change", () => {
@@ -183,13 +240,17 @@ els.zoomSelect.addEventListener("change", () => {
   saveSettings({ zoom: els.zoomSelect.value });
 });
 
+function setStageFullscreen(on) {
+  els.graphStage.classList.toggle("fullscreen", on);
+  document.documentElement.classList.toggle("stage-fullscreen", on);
+  els.fullscreen.textContent = on ? "Exit full" : "Fullscreen";
+}
+
 els.fullscreen.addEventListener("click", async () => {
-  const stage = els.graphStage;
-  const entering = !stage.classList.contains("fullscreen");
-  stage.classList.toggle("fullscreen", entering);
-  els.fullscreen.textContent = entering ? "Exit full" : "Fullscreen";
+  const entering = !els.graphStage.classList.contains("fullscreen");
+  setStageFullscreen(entering);
   try {
-    if (entering && stage.requestFullscreen) await stage.requestFullscreen();
+    if (entering && els.graphStage.requestFullscreen) await els.graphStage.requestFullscreen();
     else if (!entering && document.fullscreenElement) await document.exitFullscreen();
   } catch {
     /* CSS fullscreen still applies */
@@ -197,9 +258,12 @@ els.fullscreen.addEventListener("click", async () => {
 });
 
 document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement) {
-    els.graphStage.classList.remove("fullscreen");
-    els.fullscreen.textContent = "Fullscreen";
+  if (!document.fullscreenElement) setStageFullscreen(false);
+});
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && els.graphStage.classList.contains("fullscreen") && !document.fullscreenElement) {
+    setStageFullscreen(false);
   }
 });
 
@@ -212,61 +276,164 @@ function resetHolds() {
 els.resetPeak.addEventListener("click", resetHolds);
 els.graphPeakReset.addEventListener("click", () => viz.resetPeak());
 
-function updateData(frame) {
-  if (!frame) {
-    ["m-db", "m-rms", "m-peak", "m-pitch", "m-zcr", "m-centroid"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = el.id === "m-pitch" ? "— Hz" : el.id === "m-centroid" ? "— Hz" : "—";
-    });
+const HUM_STATUS = { none: "none", possible: "possible", likely: "likely" };
+
+function setText(id, text) {
+  const el = document.getElementById(id);
+  if (el && el.textContent !== text) el.textContent = text;
+}
+
+function renderHumHarmonics(r) {
+  const ol = document.getElementById("m-hum-harm");
+  const harmonics = r ? r.harmonics : [1, 2, 3, 4].map((k) => ({ k, targetHz: 0, snrDb: 0, presence: 0 }));
+  if (ol.children.length !== harmonics.length) {
+    ol.innerHTML = harmonics.map(() => '<li><span class="hl"></span><span class="hb"><i></i></span><span class="hv"></span></li>').join("");
+  }
+  harmonics.forEach((h, i) => {
+    const li = ol.children[i];
+    const on = !!r && h.presence >= 0.5;
+    li.classList.toggle("on", on);
+    li.querySelector(".hl").textContent = h.targetHz ? `${h.targetHz} Hz` : ["50/60", "100/120", "150/180", "200/240"][i];
+    const snr = r && h.presence > 0 && Number.isFinite(h.snrDb) ? Math.max(0, h.snrDb) : 0;
+    li.querySelector(".hb i").style.width = `${Math.min(100, (snr / 40) * 100).toFixed(0)}%`;
+    li.querySelector(".hv").textContent = r && snr >= 3 ? `${snr.toFixed(0)} dB` : "—";
+  });
+}
+
+function renderHum(r) {
+  const card = document.getElementById("hum-card");
+  if (!r) {
+    card.dataset.status = "none";
+    setText("m-hum-status", "—");
+    setText("m-hum-mains", engine.active ? "listening…" : "—");
+    setText("m-hum-level", "— dB");
+    setText("m-hum-freq", "— Hz");
+    renderHumHarmonics(null);
     return;
   }
-  const rms = rmsFromTime(frame.time);
-  const peak = peakFromTime(frame.time);
-  const zcr = zcrFromTime(frame.time);
-  const centroid = spectralCentroid(frame.freq, frame.sampleRate, frame.fftSize);
-  const pitch = estimatePitch(frame.time, frame.sampleRate);
+  card.dataset.status = r.status;
+  setText("m-hum-status", r.warmingUp && r.status === "none" ? "listening" : HUM_STATUS[r.status]);
+  const mains = r.mains === "ambiguous" ? "50 or 60 Hz (ambiguous)" : r.mains ? `${r.mains} Hz mains` : "no hum";
+  setText("m-hum-mains", mains);
+  setText("m-hum-level", r.status === "none" ? "— dB" : `${r.levelDb.toFixed(0)} dB`);
+  setText("m-hum-freq", r.fundamentalHz ? `${r.fundamentalHz.toFixed(2)} Hz` : "— Hz");
+  renderHumHarmonics(r);
+}
+
+function updateHum(now) {
+  if (!engine.active) return;
+  if (now - lastHumAt < HUM_INTERVAL_MS) return;
+  if (now - lastHumAt > 1500) humTracker.reset();
+  lastHumAt = now;
+  const win = engine.pullHumWindow();
+  if (!win) return;
+  renderHum(humTracker.update(analyzeHum(win, engine.sampleRate), now / 1000));
+}
+
+function clearData() {
+  setText("m-db", "— dB");
+  setText("m-db-hold", "hold —");
+  setText("m-rms", "—");
+  setText("m-peak", "—");
+  setText("m-peak-hold", "hold —");
+  setText("m-pitch", "— Hz");
+  setText("m-note", "—");
+  setText("m-zcr", "—");
+  setText("m-zcr-hz", "\u00a0");
+  setText("m-centroid", "— Hz");
+  setText("m-loudness", "— dB");
+  setText("m-compare", "like: —");
+  document.getElementById("loudness-bar").style.width = "0%";
+  renderHum(null);
+}
+
+function updateData(frame) {
+  if (!frame) {
+    clearData();
+    return;
+  }
+  const samples = frame.timeFloat || frame.time;
+  const rms = rmsFromTime(samples);
+  const peak = peakFromTime(samples);
+  const zcr = zcrFromTime(samples);
+  const centroid = spectralCentroid(frame.freqFloat || frame.freq, frame.sampleRate, frame.fftSize);
+  const pitch = estimatePitch(samples, frame.sampleRate);
   const note = hzToNote(pitch.hz);
   const db = relativeDb(rms);
   const dbH = dbHold.update(db);
   const peakH = peakHold.update(peak);
 
-  document.getElementById("m-db").textContent = `${db.toFixed(1)} dB`;
-  document.getElementById("m-db-hold").textContent = `hold ${Number.isFinite(dbH) ? dbH.toFixed(1) : "—"}`;
-  document.getElementById("m-rms").textContent = rms.toFixed(4);
-  document.getElementById("m-peak").textContent = peak.toFixed(4);
-  document.getElementById("m-peak-hold").textContent = `hold ${Number.isFinite(peakH) ? peakH.toFixed(4) : "—"}`;
-  document.getElementById("m-pitch").textContent = pitch.hz ? `${pitch.hz.toFixed(1)} Hz` : "— Hz";
-  document.getElementById("m-note").textContent = pitch.hz
-    ? `${note.name}${note.octave} (${note.cents >= 0 ? "+" : ""}${note.cents}¢)`
-    : "—";
-  document.getElementById("m-zcr").textContent = zcr.toFixed(3);
-  document.getElementById("m-centroid").textContent = `${centroid.toFixed(0)} Hz`;
+  setText("m-db", `${db.toFixed(1)} dB`);
+  setText("m-db-hold", `hold ${Number.isFinite(dbH) ? dbH.toFixed(1) : "—"}`);
+  setText("m-rms", rms.toFixed(4));
+  setText("m-peak", peak.toFixed(4));
+  setText("m-peak-hold", `hold ${Number.isFinite(peakH) ? peakH.toFixed(4) : "—"}`);
+  setText("m-pitch", pitch.hz ? `${pitch.hz.toFixed(1)} Hz` : "— Hz");
+  setText("m-note", pitch.hz ? `${note.name}${note.octave} (${note.cents >= 0 ? "+" : ""}${note.cents}¢)` : "—");
+  setText("m-zcr", zcr.toFixed(3));
+  setText("m-zcr-hz", zcr > 0 ? `≈ ${Math.round((zcr * frame.sampleRate) / 2)} Hz` : "\u00a0");
+  setText("m-centroid", centroid > 0 ? `${centroid.toFixed(0)} Hz` : "— Hz");
 
   const pct = Math.max(0, Math.min(100, ((db + 20) / 120) * 100));
-  const holdPct = Math.max(0, Math.min(100, ((dbH + 20) / 120) * 100));
+  const holdPct = Number.isFinite(dbH) ? Math.max(0, Math.min(100, ((dbH + 20) / 120) * 100)) : 0;
   document.getElementById("loudness-bar").style.width = `${pct}%`;
   document.getElementById("loudness-peak").style.left = `${holdPct}%`;
-  document.getElementById("m-loudness").textContent = `${db.toFixed(1)} dB`;
-  document.getElementById("m-compare").textContent = `like: ${compareLoudness(db)}`;
+  setText("m-loudness", `${db.toFixed(1)} dB`);
+  setText("m-compare", `like: ${compareLoudness(db)}`);
 }
 
 let lastInfo = 0;
+const dataPanel = document.getElementById("panel-data");
+let dataWasLive = false;
+
 function loop() {
   const frame = engine.active ? engine.pull() : null;
   drawStripWave(els.strip, frame?.time || null);
-  updateData(frame);
+  if (!dataPanel.hidden) {
+    if (frame || dataWasLive) updateData(frame);
+    dataWasLive = !!frame;
+    if (frame) updateHum(performance.now());
+  }
   if (!els.graphPanel.hidden) {
     viz.draw(frame ? engine.pullSpectrum(frame, viz.desiredFftSize(frame.sampleRate)) : null);
   }
   toys.tick(frame);
-  if (frame && performance.now() - lastInfo > 2000) {
+  if (frame && performance.now() - lastInfo > 2000 && toys.isToolVisible("info")) {
     toys.updateDeviceInfo();
     lastInfo = performance.now();
   }
   requestAnimationFrame(loop);
 }
 
+const defsBtn = document.getElementById("btn-defs");
+const metricsGrid = document.getElementById("metrics-grid");
+function showDefs(on) {
+  metricsGrid.classList.toggle("show-defs", on);
+  defsBtn.setAttribute("aria-expanded", on ? "true" : "false");
+  defsBtn.textContent = on ? "Hide definitions" : "What do these mean?";
+}
+defsBtn.addEventListener("click", () => {
+  const on = !metricsGrid.classList.contains("show-defs");
+  showDefs(on);
+  saveSettings({ showDefs: on });
+});
+showDefs(!!settings.showDefs);
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) engine.resumeIfSuspended();
+});
+
+fetch("build-info.json", { cache: "no-store" })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((b) => {
+    const el = document.getElementById("build-info");
+    if (!el || !b) return;
+    el.textContent = b.sha && b.sha !== "dev" ? [b.sha, b.branch, b.date].filter(Boolean).join(" · ") : "local / unstamped";
+  })
+  .catch(() => {});
+
 // Init UI from settings
+renderHum(null);
 const micReason = micUnavailableReason();
 if (micReason) {
   const warn = document.getElementById("secure-warning");
