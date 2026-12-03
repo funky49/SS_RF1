@@ -8,7 +8,7 @@ Repo: [funky49/SS_RF1](https://github.com/funky49/SS_RF1) (Sound Seer refactor).
 
 - **Top strip** — live mic waveform  
 - **DATA** — dB, RMS, peak (+ hold), pitch/note, ZCR, spectral centroid, **mains hum (50 / 60 Hz)**, loudness with real-world comparisons, mic disclaimer, multi-mic best-input picker; "What do these mean?" shows a definition under every value  
-- **GRAPH** — waveform, oscilloscope, FFT bars, spectrogram, circular/radial, waterfall; zoom presets; frequency band color markers; frequency-axis zoom/pan and band zoom buttons; fullscreen + portrait (View / Zoom / Exit stay on screen in fullscreen; Esc also exits); the part of a view above Nyquist is shaded  
+- **GRAPH** — waveform, oscilloscope, FFT bars, spectrogram, circular/radial, waterfall, **XY/Lissajous**, **multi-band scope grid**, **spectrum vectors**, **particle field**, **ASCII spectrum**; optional **ghost trail** on FFT/radial/vectors/particles; zoom presets; frequency band color markers; frequency-axis zoom/pan and band zoom buttons (skipped for axis-free views); fullscreen + portrait (View / Zoom / Exit stay on screen in fullscreen; Esc also exits); the part of a view above Nyquist is shaded  
 - **TOYS** — Settings (units: Metric / American), mic/device info, sound toys (sweep, Quindar, bird, noise+HPF), flash-to-bang, room size, RPM, leak/hiss, loudness dose, periodicity, pitch/note, BPM (auto + tap), **mosquito detector**, **approaching-aircraft detector**
 
 ### DATA values
@@ -61,6 +61,22 @@ Time-domain scope with a 10 × 8 graticule, green phosphor trace with adjustable
 - **Time/div** — 0.2 to 10 ms/div, computed from the real sample rate. The analyser buffer is 4096 samples, so spans longer than the buffer minus a trigger search margin (≈8 ms/div at 44.1 kHz) are clamped and the UI says so.
 - **Amplitude** — normalized units/div (full scale = ±1, 0.25 u/div at x1) with x1–x16 gain; uncalibrated, not volts. Uses `getFloatTimeDomainData` when available for low-level resolution (byte path still used elsewhere).
 - **Readouts** — frequency from the trigger period, Vpp and RMS (normalized) of the pulled buffer. Freeze/Run holds a trace; Peak hold draws a faint max/min envelope (cleared by *Reset hold*).
+- **Mirror** — optional mirrored dual-trace (CRT-style flip) from the GRAPH extras strip.
+
+### Extra GRAPH views
+
+Concepts only (no TouchDesigner / Ableton code). Pure helpers live in `www/js/viz-extras.js` (unit tested).
+
+| View | What it shows |
+|------|----------------|
+| XY / Lissajous | Delayed-mono XY (stereo Y if present); delay slider; phosphor trail; optional mirror |
+| Multi-band scope | Tiny triggered scopes per `BANDS` (2-col grid, readable ~412px); shared rising-edge trigger |
+| Spectrum vectors | Polygon/rose radii + rotation from band energy and overall level |
+| Particle field | Capped FFT-driven particles (`MAX_PARTICLES`); bloom with loudness/band |
+| ASCII spectrum | High-contrast text grid from bin magnitudes (projector-friendly) |
+| Ghost trail | Persistence slider on FFT, radial, vectors, particles (XY has its own phosphor) |
+
+Phone-friendly: particle/history caps, `requestAnimationFrame`, and the GRAPH canvas is not drawn while the GRAPH tab is hidden.
 
 ## Try it on your phone (easiest)
 
@@ -128,7 +144,7 @@ npx cap open android
 |--------|---------|
 | `npm start` | Zero-dependency static server for `www` on port 4173 (prints local + LAN URLs) |
 | `npm run serve` | Same as `npm start` |
-| `npm test` | Node unit tests (`tests/*.test.js`, `tests/*.test.mjs`; Node 18+): metrics/pitch, hum detector, detectors, scope, spectrum resolution, units |
+| `npm test` | Node unit tests (`tests/*.test.js`, `tests/*.test.mjs`; Node 18+): metrics/pitch, hum detector, detectors, scope, spectrum resolution, viz extras, units |
 | `npm run cap:sync` | Copy web assets into Android project |
 | `npm run cap:open:android` | Open Android Studio |
 

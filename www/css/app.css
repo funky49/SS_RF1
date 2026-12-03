@@ -496,9 +496,40 @@ select:disabled { opacity: 0.45; }
 #viz-canvas.dragging { cursor: grabbing; }
 
 #viz-canvas[data-mode="waveform"],
-#viz-canvas[data-mode="oscilloscope"] {
+#viz-canvas[data-mode="oscilloscope"],
+#viz-canvas[data-mode="xy"],
+#viz-canvas[data-mode="bandscope"],
+#viz-canvas[data-mode="vectors"],
+#viz-canvas[data-mode="particles"],
+#viz-canvas[data-mode="ascii"] {
   touch-action: pan-y;
   cursor: default;
+}
+
+.graph-stage.axis-free > .band-zoom { display: none; }
+
+.viz-extras-controls {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.5rem 0.6rem 0.6rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.75rem;
+  touch-action: manipulation;
+  flex: none;
+}
+
+.viz-extras-controls[hidden] { display: none; }
+
+.viz-extra-block[hidden] { display: none; }
+
+.graph-stage.extras-on #viz-canvas {
+  height: min(50vh, 480px);
+}
+
+.graph-stage.fullscreen.extras-on #viz-canvas {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
 }
 
 .band-zoom {
