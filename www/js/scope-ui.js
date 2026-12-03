@@ -64,6 +64,8 @@ export function initScopeUI({ host, vizSelect, stage, canvas }) {
   const persistOut = el("output", { class: "scope-out" });
   const peakIn = el("input", { type: "checkbox", "aria-label": "Peak hold envelope" });
   peakIn.checked = !!cfg.peakHold;
+  // Mirror dual-trace is owned by viz-extras-ui (shared GRAPH extras); keep config in sync if present.
+  if (cfg.mirror) host.scope.setConfig({ mirror: true });
 
   const readF = el("span", { class: "scope-read-val", text: "—" });
   const readV = el("span", { class: "scope-read-val", text: "—" });

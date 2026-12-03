@@ -25,6 +25,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   level: 0,
   persistence: 0.35,
   peakHold: false,
+  /** Optional mirrored dual-trace (vertical + horizontal flip). */
+  mirror: false,
 });
 
 export function clamp(v, lo, hi) {
@@ -462,16 +464,33 @@ export class OscilloscopeView {
     bctx.lineJoin = "round";
     bctx.lineCap = "round";
     const k = persistent ? 0.8 : 1;
-    this.tracePath(bctx, pts, sparse);
-    bctx.strokeStyle = `rgba(${GREEN}, ${0.16 * k})`;
-    bctx.lineWidth = 7 * dpr;
-    bctx.stroke();
-    bctx.strokeStyle = `rgba(${GREEN}, ${0.35 * k})`;
-    bctx.lineWidth = 3.5 * dpr;
-    bctx.stroke();
-    bctx.strokeStyle = `rgba(${CORE}, ${0.95 * k})`;
-    bctx.lineWidth = 1.4 * dpr;
-    bctx.stroke();
+    const stroke = () => {
+      this.tracePath(bctx, pts, sparse);
+      bctx.strokeStyle = `rgba(${GREEN}, ${0.16 * k})`;
+      bctx.lineWidth = 7 * dpr;
+      bctx.stroke();
+      bctx.strokeStyle = `rgba(${GREEN}, ${0.35 * k})`;
+      bctx.lineWidth = 3.5 * dpr;
+      bctx.stroke();
+      bctx.strokeStyle = `rgba(${CORE}, ${0.95 * k})`;
+      bctx.lineWidth = 1.4 * dpr;
+      bctx.stroke();
+    };
+    stroke();
+    if (cfg.mirror) {
+      // Mirrored dual-trace: flip through canvas center (CRT-style polish).
+      bctx.save();
+      bctx.translate(w, h);
+      bctx.scale(-1, -1);
+      this.tracePath(bctx, pts, sparse);
+      bctx.strokeStyle = `rgba(${AMBER}, ${0.22 * k})`;
+      bctx.lineWidth = 3 * dpr;
+      bctx.stroke();
+      bctx.strokeStyle = `rgba(${AMBER}, ${0.7 * k})`;
+      bctx.lineWidth = 1.2 * dpr;
+      bctx.stroke();
+      bctx.restore();
+    }
     bctx.restore();
   }
 

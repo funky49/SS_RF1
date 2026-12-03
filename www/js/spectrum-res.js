@@ -7,7 +7,15 @@ export const TARGET_BINS = 128;
 /** A larger FFT is kept until the smaller one would cover this many times the needed bins. */
 const DOWNSIZE_HYSTERESIS = 1.25;
 
-const SPECTRUM_MODES = new Set(["fft", "spectrogram", "waterfall", "circular"]);
+const SPECTRUM_MODES = new Set([
+  "fft",
+  "spectrogram",
+  "waterfall",
+  "circular",
+  "vectors",
+  "particles",
+  "ascii",
+]);
 const SCROLLING_MODES = new Set(["spectrogram", "waterfall"]);
 
 export function binWidthHz(sampleRate, fftSize) {
