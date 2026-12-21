@@ -1,10 +1,10 @@
-# Sound Seer — Project Plan
+# SpectraSeer — Project Plan
 
 Repo: [funky49/SS_RF1](https://github.com/funky49/SS_RF1). Companion to [P1_BassLab](https://github.com/funky49/basslab1.6ff).
 
 ## Product
 
-**Sound Seer** — audio tricorder for phone/tablet mics. Help people *see* the audio world. Prioritize **pitch/note** and **ear-protection levels** (loudness / dose), with honest mic-hardware limits.
+**SpectraSeer** — audio tricorder for phone/tablet mics. Help people *see* the audio world. Prioritize **pitch/note** and **ear-protection levels** (loudness / dose), with honest mic-hardware limits.
 
 ## Tabs
 

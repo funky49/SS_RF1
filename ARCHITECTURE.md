@@ -1,4 +1,4 @@
-# Sound Seer — Architecture
+# SpectraSeer — Architecture
 
 Accurate to current `main` in [funky49/SS_RF1](https://github.com/funky49/SS_RF1). Features that exist only on open PR **#7** are called out at the end.
 
@@ -14,7 +14,7 @@ Accurate to current `main` in [funky49/SS_RF1](https://github.com/funky49/SS_RF1
 | Backend | **None** — static `www/` only |
 | Deploy | GitHub Pages (`.github/workflows/pages.yml`) |
 
-`capacitor.config.json`: `appId` `com.funky49.soundseer`, `webDir` `www`, `androidScheme` `https`.
+`capacitor.config.json`: `appId` `com.funky49.soundseer`, `appName` `SpectraSeer`, `webDir` `www`, `androidScheme` `https`. Internal `appId` and `localStorage` keys keep the earlier `soundseer` identifier so saved settings stay intact.
 
 ## Folder structure
 

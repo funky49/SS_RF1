@@ -78,7 +78,7 @@ server.listen(port, host, () => {
     .flat()
     .filter((i) => i && i.family === "IPv4" && !i.internal)
     .map((i) => i.address);
-  console.log(`Sound Seer serving ${root}\n`);
+  console.log(`SpectraSeer serving ${root}\n`);
   console.log(`  Local:   http://localhost:${port}/   (mic works here)`);
   for (const ip of lan) console.log(`  LAN:     http://${ip}:${port}/   (UI only; mic needs HTTPS or localhost)`);
   console.log(`\n  Phone over USB:  adb reverse tcp:${port} tcp:${port}  then open http://localhost:${port}/`);
