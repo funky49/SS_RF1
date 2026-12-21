@@ -1,10 +1,51 @@
 import { BANDS, parseZoom } from "./metrics.js";
-import { OscilloscopeView } from "./scope.js";
+import { OscilloscopeView, decayStep } from "./scope.js";
 import { chooseFftSize, resampleSpectrum, findSpectrumPeaks } from "./spectrum-res.js";
+import {
+  delaySamples,
+  xyPoints,
+  bandLevels,
+  vectorRose,
+  asciiSpectrum,
+  updateParticleField,
+  sharedBandTrigger,
+  bandScopeWindow,
+  scopeColumns,
+  MAX_PARTICLES,
+  DEFAULT_XY_DELAY_MS,
+  XY_TRAIL_MAX,
+} from "./viz-extras.js";
 
 /** CSS pixels per bin from which FFT bars become a smooth curve with peak labels. */
 const SMOOTH_PX_PER_BIN = 2;
 const WATERFALL_ROWS = 64;
+const GREEN = "62, 207, 142";
+const CORE = "176, 255, 214";
+
+/** Modes with no frequency axis (zoom/pan gestures disabled). */
+export const AXIS_FREE_MODES = new Set([
+  "waveform",
+  "oscilloscope",
+  "xy",
+  "bandscope",
+  "vectors",
+  "particles",
+  "ascii",
+]);
+
+export const VIZ_MODE_LIST = [
+  "waveform",
+  "oscilloscope",
+  "fft",
+  "spectrogram",
+  "circular",
+  "waterfall",
+  "xy",
+  "bandscope",
+  "vectors",
+  "particles",
+  "ascii",
+];
 
 function resizeCanvas(canvas) {
   const rect = canvas.getBoundingClientRect();
@@ -218,6 +259,22 @@ export class VisualizerHost {
     this.waterfallCanvas = null;
     canvas.dataset.mode = this.mode;
     this.scope = new OscilloscopeView();
+    /** Shared GRAPH extras (XY, ghost trail, particles). */
+    this.extras = {
+      xyDelayMs: DEFAULT_XY_DELAY_MS,
+      xyPhosphor: true,
+      xyMirror: false,
+      ghostTrail: 0,
+      mirrorScope: false,
+    };
+    this.xyTrail = [];
+    this.xyBuf = null;
+    this.ghostBuf = null;
+    this.ghostDecayAcc = 0;
+    this.ghostLastT = 0;
+    this.particles = [];
+    this.particleLastT = 0;
+    this.bandScopeScratch = null;
   }
 
   /** fftSize the GRAPH spectrum should use for the current mode and (target) view range. */
@@ -232,13 +289,30 @@ export class VisualizerHost {
     this.specHist = [];
     this.specKey = "";
     this.waterfallRows = [];
+    this.xyTrail = [];
+    this.ghostBuf = null;
+    this.ghostDecayAcc = 0;
+    this.particles = [];
+    this.particleLastT = 0;
     this.canvas.dataset.mode = mode;
+  }
+
+  setExtras(partial) {
+    this.extras = { ...this.extras, ...partial };
+    if (partial.mirrorScope !== undefined) {
+      this.scope.setConfig({ mirror: !!partial.mirrorScope });
+    }
+    if (partial.ghostTrail === 0) {
+      this.ghostBuf = null;
+      this.ghostDecayAcc = 0;
+    }
+    if (partial.xyPhosphor === false) this.xyTrail = [];
   }
 
   /** Frequency axis orientation for the current mode, or null when no frequency axis applies. */
   freqAxis() {
+    if (AXIS_FREE_MODES.has(this.mode)) return null;
     if (this.mode === "spectrogram") return "y";
-    if (this.mode === "waveform" || this.mode === "oscilloscope") return null;
     return "x";
   }
 
@@ -259,6 +333,7 @@ export class VisualizerHost {
   resetPeak() {
     this.peakBins = null;
     this.scope.resetPeak();
+    this.xyTrail = [];
   }
 
   bandRange(band) {
@@ -379,8 +454,8 @@ export class VisualizerHost {
         this.drawWaveform(ctx, w, h, frame);
         break;
       case "fft":
+        this.withGhostSignal(ctx, w, h, (g) => this.drawFft(g, w, h, frame, minHz, maxHz));
         drawBandMarkers(ctx, w, h, minHz, maxHz);
-        this.drawFft(ctx, w, h, frame, minHz, maxHz);
         drawNyquist(ctx, w, h, minHz, maxHz, nyquist);
         drawFreqAxis(ctx, w, h, minHz, maxHz);
         drawRangeReadout(ctx, w, minHz, maxHz);
@@ -393,7 +468,7 @@ export class VisualizerHost {
         drawRangeReadout(ctx, w, minHz, maxHz);
         break;
       case "circular":
-        this.drawCircular(ctx, w, h, frame, minHz, maxHz);
+        this.withGhostSignal(ctx, w, h, (g) => this.drawCircular(g, w, h, frame, minHz, maxHz));
         drawRangeReadout(ctx, w, minHz, maxHz);
         break;
       case "waterfall":
@@ -403,9 +478,55 @@ export class VisualizerHost {
         drawFreqAxis(ctx, w, h, minHz, maxHz);
         drawRangeReadout(ctx, w, minHz, maxHz);
         break;
+      case "xy":
+        this.drawXy(ctx, w, h, frame);
+        break;
+      case "bandscope":
+        this.drawBandScope(ctx, w, h, frame);
+        break;
+      case "vectors":
+        this.withGhostSignal(ctx, w, h, (g) => this.drawVectors(g, w, h, frame, minHz, maxHz));
+        break;
+      case "particles":
+        this.withGhostSignal(ctx, w, h, (g) => this.drawParticles(g, w, h, frame));
+        break;
+      case "ascii":
+        this.drawAscii(ctx, w, h, frame, minHz, maxHz);
+        break;
       default:
         this.drawFft(ctx, w, h, frame, minHz, maxHz);
     }
+  }
+
+  /**
+   * When ghostTrail > 0, paint the signal into a decaying phosphor buffer then blit;
+   * otherwise paint directly. Overlays (axes, labels) should be drawn on `ctx` after.
+   */
+  withGhostSignal(ctx, w, h, paintSignal) {
+    if (!(this.extras.ghostTrail > 0)) {
+      paintSignal(ctx);
+      return;
+    }
+    const now = performance.now();
+    const dt = this.ghostLastT ? Math.min(250, now - this.ghostLastT) : 16;
+    this.ghostLastT = now;
+    if (!this.ghostBuf) this.ghostBuf = document.createElement("canvas");
+    if (this.ghostBuf.width !== w || this.ghostBuf.height !== h) {
+      this.ghostBuf.width = w;
+      this.ghostBuf.height = h;
+    }
+    const gctx = this.ghostBuf.getContext("2d");
+    this.ghostDecayAcc += dt;
+    const step = decayStep(this.extras.ghostTrail, this.ghostDecayAcc);
+    if (step.apply) {
+      gctx.globalCompositeOperation = "destination-out";
+      gctx.fillStyle = `rgba(0,0,0,${step.alpha})`;
+      gctx.fillRect(0, 0, w, h);
+      gctx.globalCompositeOperation = "source-over";
+      this.ghostDecayAcc = 0;
+    }
+    paintSignal(gctx);
+    ctx.drawImage(this.ghostBuf, 0, 0);
   }
 
   drawWaveform(ctx, w, h, frame) {
@@ -674,6 +795,302 @@ export class VisualizerHost {
     ctx.stroke();
     ctx.fillStyle = "rgba(62, 207, 142, 0.12)";
     ctx.fill();
+  }
+
+  /** Delayed-mono (or stereo) Lissajous XY with optional phosphor trail and mirror. */
+  drawXy(ctx, w, h, frame) {
+    const data = frame.timeFloat || frame.time;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const delay = delaySamples(this.extras.xyDelayMs, frame.sampleRate);
+    const step = Math.max(1, Math.floor(data.length / 800));
+    if (!this.xyBuf || this.xyBuf.xs.length < data.length) {
+      this.xyBuf = { xs: new Float32Array(data.length), ys: new Float32Array(data.length) };
+    }
+    const { xs, ys, n } = xyPoints(data, delay, {
+      yData: frame.timeY || null,
+      step,
+      xs: this.xyBuf.xs,
+      ys: this.xyBuf.ys,
+    });
+    const cx = w / 2;
+    const cy = h / 2;
+    const scale = Math.min(w, h) * 0.42;
+
+    const map = (i) => {
+      const x = cx + xs[i] * scale;
+      const y = cy - ys[i] * scale;
+      return [x, y];
+    };
+
+    const strokePath = (mirror) => {
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        let [x, y] = map(i);
+        if (mirror) {
+          x = w - x;
+          y = h - y;
+        }
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    };
+
+    if (this.extras.xyPhosphor) {
+      // Keep a short polyline history (capped) for phosphor glow.
+      for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 40))) {
+        this.xyTrail.push(xs[i], ys[i]);
+      }
+      while (this.xyTrail.length > XY_TRAIL_MAX * 2) {
+        this.xyTrail.splice(0, this.xyTrail.length - XY_TRAIL_MAX * 2);
+      }
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      const trail = this.xyTrail;
+      const segs = trail.length / 2;
+      ctx.beginPath();
+      for (let i = 0; i < segs; i++) {
+        const x = cx + trail[i * 2] * scale;
+        const y = cy - trail[i * 2 + 1] * scale;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = `rgba(${GREEN}, 0.18)`;
+      ctx.lineWidth = 5 * dpr;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      this.xyTrail = [];
+    }
+
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.strokeStyle = `rgba(${GREEN}, 0.25)`;
+    ctx.lineWidth = 4 * dpr;
+    strokePath(false);
+    ctx.strokeStyle = `rgba(${CORE}, 0.95)`;
+    ctx.lineWidth = 1.4 * dpr;
+    strokePath(false);
+    if (this.extras.xyMirror) {
+      ctx.strokeStyle = `rgba(${GREEN}, 0.2)`;
+      ctx.lineWidth = 3 * dpr;
+      strokePath(true);
+      ctx.strokeStyle = `rgba(232, 165, 75, 0.7)`;
+      ctx.lineWidth = 1.2 * dpr;
+      strokePath(true);
+    }
+    ctx.restore();
+
+    // Crosshair + delay readout
+    ctx.strokeStyle = "rgba(42, 64, 54, 0.9)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx, 0);
+    ctx.lineTo(cx, h);
+    ctx.moveTo(0, cy);
+    ctx.lineTo(w, cy);
+    ctx.stroke();
+    ctx.font = `${10 * dpr}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = "#8aa396";
+    ctx.textBaseline = "top";
+    ctx.fillText(`XY · delay ${this.extras.xyDelayMs.toFixed(1)} ms`, 6 * dpr, 6 * dpr);
+  }
+
+  /** 2-column grid of tiny triggered scopes, one per BANDS entry. */
+  drawBandScope(ctx, w, h, frame) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cols = 2;
+    const rows = Math.ceil(BANDS.length / cols);
+    const gap = 4 * dpr;
+    const labelH = 14 * dpr;
+    const cellW = (w - gap * (cols + 1)) / cols;
+    const cellH = (h - gap * (rows + 1)) / rows;
+    const data = frame.timeFloat || frame.time;
+    const trig = sharedBandTrigger(data, 0, 1);
+    const span = Math.min(data.length * 0.2, frame.sampleRate * 0.008);
+    const win = bandScopeWindow(data, trig, span, span * 0.1);
+    const { levels } = bandLevels(frame.freq, frame.sampleRate / frame.fftSize);
+
+    ctx.font = `${9 * dpr}px "IBM Plex Mono", monospace`;
+    ctx.textBaseline = "top";
+
+    for (let i = 0; i < BANDS.length; i++) {
+      const band = BANDS[i];
+      const c = i % cols;
+      const r = Math.floor(i / cols);
+      const x0 = gap + c * (cellW + gap);
+      const y0 = gap + r * (cellH + gap);
+      ctx.fillStyle = "rgba(20, 30, 26, 0.95)";
+      ctx.fillRect(x0, y0, cellW, cellH);
+      ctx.strokeStyle = band.color + "88";
+      ctx.strokeRect(x0 + 0.5, y0 + 0.5, cellW - 1, cellH - 1);
+      ctx.fillStyle = band.color;
+      ctx.fillText(band.name, x0 + 4 * dpr, y0 + 2 * dpr);
+
+      const plotY = y0 + labelH;
+      const plotH = cellH - labelH - 2 * dpr;
+      const plotW = cellW - 4 * dpr;
+      const plotX = x0 + 2 * dpr;
+      const mid = plotY + plotH / 2;
+      const gain = 0.55 + levels[i] * 1.4;
+      const colsN = Math.max(24, Math.floor(plotW / dpr));
+      const colsData = scopeColumns(win, colsN);
+
+      ctx.strokeStyle = `rgba(${GREEN}, 0.2)`;
+      ctx.beginPath();
+      ctx.moveTo(plotX, mid);
+      ctx.lineTo(plotX + plotW, mid);
+      ctx.stroke();
+
+      ctx.beginPath();
+      for (let k = 0; k < colsN; k++) {
+        const lo = colsData[k * 2];
+        const hi = colsData[k * 2 + 1];
+        const x = plotX + ((k + 0.5) / colsN) * plotW;
+        const y1 = mid - hi * gain * (plotH * 0.45);
+        const y2 = mid - lo * gain * (plotH * 0.45);
+        ctx.moveTo(x, y1);
+        ctx.lineTo(x, y2);
+      }
+      ctx.strokeStyle = band.color;
+      ctx.lineWidth = Math.max(1, dpr);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "#8aa396";
+    ctx.fillText(trig >= 0 ? "TRIG shared" : "AUTO free-run", 6 * dpr, h - 12 * dpr);
+  }
+
+  /** Polygon / rose from band energy + overall level. */
+  drawVectors(ctx, w, h, frame, minHz, maxHz) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const binHz = frame.sampleRate / frame.fftSize;
+    const { levels, overall } = bandLevels(frame.freq, binHz);
+    const { radii, rotation } = vectorRose(levels, overall);
+    const cx = w / 2;
+    const cy = h / 2;
+    const R = Math.min(w, h) * 0.38;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rotation);
+
+    // Inner guide circle
+    ctx.strokeStyle = "#2a4036";
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.35, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const n = radii.length;
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const idx = i % n;
+      const ang = (idx / n) * Math.PI * 2 - Math.PI / 2;
+      const r = radii[idx] * R;
+      const x = Math.cos(ang) * r;
+      const y = Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = `rgba(${GREEN}, ${0.1 + overall * 0.25})`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(${CORE}, 0.95)`;
+    ctx.lineWidth = 2 * dpr;
+    ctx.stroke();
+
+    // Band spokes
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * Math.PI * 2 - Math.PI / 2;
+      const r = radii[i] * R;
+      ctx.strokeStyle = BANDS[i]?.color || "#3ecf8e";
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    ctx.font = `${10 * dpr}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = "#8aa396";
+    ctx.textBaseline = "top";
+    ctx.fillText(`vectors · level ${(overall * 100).toFixed(0)}%`, 6 * dpr, 6 * dpr);
+    drawRangeReadout(ctx, w, minHz, maxHz);
+  }
+
+  /** Capped Chladni-ish particle field driven by FFT band energy. */
+  drawParticles(ctx, w, h, frame) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const now = performance.now();
+    const dt = this.particleLastT ? Math.min(100, now - this.particleLastT) : 16;
+    this.particleLastT = now;
+    const binHz = frame.sampleRate / frame.fftSize;
+    const { levels, overall } = bandLevels(frame.freq, binHz);
+    updateParticleField(this.particles, levels, overall, dt, { maxCount: MAX_PARTICLES });
+
+    const cx = w / 2;
+    const cy = h / 2;
+    const R = Math.min(w, h) * 0.46;
+    const bloom = 1 + overall * 2.2;
+
+    ctx.save();
+    for (const p of this.particles) {
+      const band = BANDS[p.band] || BANDS[0];
+      const x = cx + Math.cos(p.a) * p.r * R;
+      const y = cy + Math.sin(p.a * 1.618 + p.band) * p.r * R * 0.92;
+      const size = (1.2 + levels[p.band] * 4 + overall * 2) * dpr * bloom * 0.55;
+      ctx.fillStyle = band.color;
+      ctx.globalAlpha = 0.25 + p.life * 0.65;
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, Math.PI * 2);
+      ctx.fill();
+      // Soft bloom disk
+      ctx.globalAlpha = 0.08 + levels[p.band] * 0.15;
+      ctx.beginPath();
+      ctx.arc(x, y, size * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.font = `${10 * dpr}px "IBM Plex Mono", monospace`;
+    ctx.fillStyle = "#8aa396";
+    ctx.textBaseline = "top";
+    ctx.fillText(`particles ${this.particles.length}/${MAX_PARTICLES}`, 6 * dpr, 6 * dpr);
+  }
+
+  /** High-contrast ASCII spectrum grid (projector-friendly). */
+  drawAscii(ctx, w, h, frame, minHz, maxHz) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const binHz = frame.sampleRate / frame.fftSize;
+    const charW = 7 * dpr;
+    const charH = 11 * dpr;
+    const cols = Math.max(16, Math.floor((w - 8 * dpr) / charW));
+    const rows = Math.max(8, Math.floor((h - 20 * dpr) / charH));
+    const lines = asciiSpectrum(frame.freq, binHz, minHz, maxHz, cols, rows);
+
+    ctx.fillStyle = "#050807";
+    ctx.fillRect(0, 0, w, h);
+    ctx.font = `${10 * dpr}px "IBM Plex Mono", monospace`;
+    ctx.textBaseline = "top";
+    const x0 = 4 * dpr;
+    const y0 = 16 * dpr;
+    for (let r = 0; r < lines.length; r++) {
+      const line = lines[r];
+      // Dual-pass: dark outline then bright glyphs for projector contrast
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.fillStyle = pass === 0 ? "#0a1210" : "#e8fff2";
+        const ox = pass === 0 ? dpr : 0;
+        const oy = pass === 0 ? dpr : 0;
+        ctx.fillText(line, x0 + ox, y0 + r * charH + oy);
+      }
+    }
+    ctx.fillStyle = "#8aa396";
+    ctx.fillText("ASCII spectrum", 6 * dpr, 4 * dpr);
+    drawRangeReadout(ctx, w, minHz, maxHz);
   }
 }
 

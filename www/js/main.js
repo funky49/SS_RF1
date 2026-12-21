@@ -14,11 +14,12 @@ import {
   ZOOM_PRESETS,
 } from "./metrics.js";
 import { analyzeHum, HumTracker } from "./hum.js";
-import { VisualizerHost, drawStripWave, renderBandButtons } from "./visualizers.js";
+import { VisualizerHost, drawStripWave, renderBandButtons, VIZ_MODE_LIST } from "./visualizers.js";
 import { attachSpectrumGestures } from "./spectrum-zoom.js";
 import { ToysController } from "./toys.js";
 import { bindUnitsUI } from "./units-ui.js";
 import { initScopeUI } from "./scope-ui.js";
+import { initVizExtrasUI } from "./viz-extras-ui.js";
 
 const engine = new AudioEngine();
 const settings = loadSettings();
@@ -29,7 +30,7 @@ const peakHold = new PeakHold(0.4);
 const humTracker = new HumTracker();
 const HUM_INTERVAL_MS = 250;
 let lastHumAt = 0;
-const VIZ_MODES = ["waveform", "oscilloscope", "fft", "spectrogram", "circular", "waterfall"];
+const VIZ_MODES = VIZ_MODE_LIST;
 const TABS = ["data", "graph", "toys"];
 
 const els = {
@@ -455,6 +456,13 @@ initScopeUI({
   vizSelect: els.vizSelect,
   stage: els.graphStage,
   canvas: document.getElementById("viz-canvas"),
+});
+initVizExtrasUI({
+  host: viz,
+  vizSelect: els.vizSelect,
+  stage: els.graphStage,
+  canvas: document.getElementById("viz-canvas"),
+  bandZoom: bandZoomEl,
 });
 
 showApp();
