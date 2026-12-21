@@ -1,8 +1,8 @@
-# Sound Seer
+# SpectraSeer
 
 Audio tricorder for phone and tablet microphones. Web-first (test in Android Chrome), with an optional Capacitor 6 Android shell.
 
-Repo: [funky49/SS_RF1](https://github.com/funky49/SS_RF1) (Sound Seer refactor). Companion to [P1_BassLab](https://github.com/funky49/basslab1.6ff).
+Repo: [funky49/SS_RF1](https://github.com/funky49/SS_RF1) (SpectraSeer refactor). Companion to [P1_BassLab](https://github.com/funky49/basslab1.6ff).
 
 ## Features
 
