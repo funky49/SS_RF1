@@ -22,6 +22,9 @@ import { bindThemeUI } from "./theme-ui.js";
 import { onThemeChange } from "./theme.js";
 import { getThemeColors } from "./theme-colors.js";
 import { initScopeUI } from "./scope-ui.js";
+import { bindLangUI } from "./lang-ui.js";
+import { onLangChange } from "./lang.js";
+import { applyI18n, t } from "./i18n.js";
 
 const engine = new AudioEngine();
 const settings = loadSettings();
@@ -78,14 +81,14 @@ function fillMicSelect(devices, selectedId) {
   if (!devices.length) {
     const opt = document.createElement("option");
     opt.value = "";
-    opt.textContent = "No inputs found";
+    opt.textContent = t("mic.none");
     sel.appendChild(opt);
     return;
   }
   for (const d of devices) {
     const opt = document.createElement("option");
     opt.value = d.deviceId;
-    opt.textContent = d.label || `Mic ${d.deviceId.slice(0, 8)}`;
+    opt.textContent = d.label || t("mic.fallback", { id: d.deviceId.slice(0, 8) });
     if (d.deviceId === selectedId) opt.selected = true;
     sel.appendChild(opt);
   }
@@ -108,21 +111,24 @@ function micErrorText(err) {
   if (reason) return reason;
   const name = err?.name || "";
   if (name === "NotAllowedError" || name === "SecurityError") {
-    return "Microphone access was blocked. Allow the microphone for this site (lock icon in the address bar, or Android Settings → Apps → Chrome → Permissions), then tap Enable mic again.";
+    return t("mic.blockedHelp");
   }
   if (name === "NotFoundError" || name === "OverconstrainedError") {
-    return "No microphone was found. Plug one in or pick another input, then tap Enable mic.";
+    return t("mic.notFound");
   }
   if (name === "NotReadableError") {
-    return "The microphone is busy or failed to start (another app may be using it). Close other recording apps and try again.";
+    return t("mic.busy");
   }
-  return `Could not start the microphone: ${err?.message || err}`;
+  return t("mic.startFail", { detail: err?.message || err });
 }
 
 function setMicButton(state) {
   els.micBtn.setAttribute("aria-pressed", state === "on" ? "true" : "false");
-  els.micBtn.textContent = state === "on" ? "Mic on" : state === "blocked" ? "Mic blocked" : "Enable mic";
+  els.micBtn.textContent = state === "on" ? t("mic.on") : state === "blocked" ? t("mic.blocked") : t("mic.enable");
+  micUiState = state;
 }
+
+let micUiState = "off";
 
 function resetLiveState() {
   humTracker.reset();
@@ -134,7 +140,7 @@ function resetLiveState() {
 async function enableMic() {
   try {
     els.micBtn.disabled = true;
-    els.micBtn.textContent = "Starting…";
+    els.micBtn.textContent = t("mic.starting");
     await engine.start(loadSettings().deviceId || "");
     setMicButton("on");
     showMicNotice("");
@@ -153,7 +159,7 @@ async function enableMic() {
 engine.onStreamEnded = async () => {
   await engine.stop();
   setMicButton("off");
-  showMicNotice("The microphone stopped (unplugged, revoked or taken by another app). Tap Enable mic to restart.");
+  showMicNotice(t("mic.stopped"));
   toys.updateDeviceInfo();
 };
 
@@ -246,8 +252,11 @@ els.zoomSelect.addEventListener("change", () => {
 function setStageFullscreen(on) {
   els.graphStage.classList.toggle("fullscreen", on);
   document.documentElement.classList.toggle("stage-fullscreen", on);
-  els.fullscreen.textContent = on ? "Exit full" : "Fullscreen";
+  els.fullscreen.textContent = on ? t("graph.exitFull") : t("graph.fullscreen");
+  fullscreenOn = on;
 }
+
+let fullscreenOn = false;
 
 els.fullscreen.addEventListener("click", async () => {
   const entering = !els.graphStage.classList.contains("fullscreen");
@@ -279,7 +288,7 @@ function resetHolds() {
 els.resetPeak.addEventListener("click", resetHolds);
 els.graphPeakReset.addEventListener("click", () => viz.resetPeak());
 
-const HUM_STATUS = { none: "none", possible: "possible", likely: "likely" };
+const HUM_STATUS = { none: "hum.none", possible: "hum.possible", likely: "hum.likely" };
 
 function setText(id, text) {
   const el = document.getElementById(id);
@@ -308,15 +317,15 @@ function renderHum(r) {
   if (!r) {
     card.dataset.status = "none";
     setText("m-hum-status", "—");
-    setText("m-hum-mains", engine.active ? "listening…" : "—");
+    setText("m-hum-mains", engine.active ? t("hum.listeningEllipsis") : "—");
     setText("m-hum-level", "— dB");
     setText("m-hum-freq", "— Hz");
     renderHumHarmonics(null);
     return;
   }
   card.dataset.status = r.status;
-  setText("m-hum-status", r.warmingUp && r.status === "none" ? "listening" : HUM_STATUS[r.status]);
-  const mains = r.mains === "ambiguous" ? "50 or 60 Hz (ambiguous)" : r.mains ? `${r.mains} Hz mains` : "no hum";
+  setText("m-hum-status", r.warmingUp && r.status === "none" ? t("hum.listening") : t(HUM_STATUS[r.status]));
+  const mains = r.mains === "ambiguous" ? t("hum.ambiguous") : r.mains ? t("hum.mains", { hz: r.mains }) : t("hum.noHum");
   setText("m-hum-mains", mains);
   setText("m-hum-level", r.status === "none" ? "— dB" : `${r.levelDb.toFixed(0)} dB`);
   setText("m-hum-freq", r.fundamentalHz ? `${r.fundamentalHz.toFixed(2)} Hz` : "— Hz");
@@ -335,17 +344,17 @@ function updateHum(now) {
 
 function clearData() {
   setText("m-db", "— dB");
-  setText("m-db-hold", "hold —");
+  setText("m-db-hold", t("data.holdEmpty"));
   setText("m-rms", "—");
   setText("m-peak", "—");
-  setText("m-peak-hold", "hold —");
+  setText("m-peak-hold", t("data.holdEmpty"));
   setText("m-pitch", "— Hz");
   setText("m-note", "—");
   setText("m-zcr", "—");
   setText("m-zcr-hz", "\u00a0");
   setText("m-centroid", "— Hz");
   setText("m-loudness", "— dB");
-  setText("m-compare", "like: —");
+  setText("m-compare", t("data.likeEmpty"));
   document.getElementById("loudness-bar").style.width = "0%";
   renderHum(null);
 }
@@ -367,10 +376,10 @@ function updateData(frame) {
   const peakH = peakHold.update(peak);
 
   setText("m-db", `${db.toFixed(1)} dB`);
-  setText("m-db-hold", `hold ${Number.isFinite(dbH) ? dbH.toFixed(1) : "—"}`);
+  setText("m-db-hold", t("data.hold", { value: Number.isFinite(dbH) ? dbH.toFixed(1) : "—" }));
   setText("m-rms", rms.toFixed(4));
   setText("m-peak", peak.toFixed(4));
-  setText("m-peak-hold", `hold ${Number.isFinite(peakH) ? peakH.toFixed(4) : "—"}`);
+  setText("m-peak-hold", t("data.hold", { value: Number.isFinite(peakH) ? peakH.toFixed(4) : "—" }));
   setText("m-pitch", pitch.hz ? `${pitch.hz.toFixed(1)} Hz` : "— Hz");
   setText("m-note", pitch.hz ? `${note.name}${note.octave} (${note.cents >= 0 ? "+" : ""}${note.cents}¢)` : "—");
   setText("m-zcr", zcr.toFixed(3));
@@ -382,7 +391,7 @@ function updateData(frame) {
   document.getElementById("loudness-bar").style.width = `${pct}%`;
   document.getElementById("loudness-peak").style.left = `${holdPct}%`;
   setText("m-loudness", `${db.toFixed(1)} dB`);
-  setText("m-compare", `like: ${compareLoudness(db)}`);
+  setText("m-compare", t("data.like", { text: compareLoudness(db) }));
 }
 
 let lastInfo = 0;
@@ -413,8 +422,11 @@ const metricsGrid = document.getElementById("metrics-grid");
 function showDefs(on) {
   metricsGrid.classList.toggle("show-defs", on);
   defsBtn.setAttribute("aria-expanded", on ? "true" : "false");
-  defsBtn.textContent = on ? "Hide definitions" : "What do these mean?";
+  defsBtn.textContent = on ? t("data.defsHide") : t("data.defsShow");
+  defsOn = on;
 }
+
+let defsOn = false;
 defsBtn.addEventListener("click", () => {
   const on = !metricsGrid.classList.contains("show-defs");
   showDefs(on);
@@ -429,12 +441,14 @@ document.addEventListener("visibilitychange", () => {
 // A resume without a user gesture can be refused; the next tap anywhere retries it.
 document.addEventListener("pointerdown", () => engine.resumeIfSuspended(), { capture: true, passive: true });
 
+let buildInfo = null;
 fetch("build-info.json", { cache: "no-store" })
   .then((r) => (r.ok ? r.json() : null))
   .then((b) => {
     const el = document.getElementById("build-info");
     if (!el || !b) return;
-    el.textContent = b.sha && b.sha !== "dev" ? [b.sha, b.branch, b.date].filter(Boolean).join(" · ") : "local / unstamped";
+    el.textContent = b.sha && b.sha !== "dev" ? [b.sha, b.branch, b.date].filter(Boolean).join(" · ") : t("settings.unstamped");
+    buildInfo = b;
   })
   .catch(() => {});
 
@@ -454,10 +468,44 @@ document.querySelectorAll(".toy-btn").forEach((btn) => {
 
 bindUnitsUI();
 bindThemeUI();
+bindLangUI();
+applyI18n();
+showDefs(defsOn);
+clearData();
+toys.onLangChange();
 onThemeChange(() => {
   viz.onThemeChanged();
   const all = bandZoomEl.querySelector('[data-band="all"]');
   if (all) all.style.setProperty("--c", getThemeColors().muted);
+});
+onLangChange(() => {
+  applyI18n();
+  renderBandButtons(bandZoomEl, (key) => viz.zoomToBand(key));
+  syncBandButtons();
+  const all = bandZoomEl.querySelector('[data-band="all"]');
+  if (all) all.style.setProperty("--c", getThemeColors().muted);
+  setMicButton(engine.active ? "on" : micUiState === "blocked" ? "blocked" : "off");
+  showDefs(defsOn);
+  setStageFullscreen(fullscreenOn);
+  renderHum(engine.active ? humTracker.last : null);
+  if (!engine.active) clearData();
+  toys.onLangChange();
+  toys.updateDeviceInfo();
+  const micReasonNow = micUnavailableReason();
+  if (micReasonNow) {
+    const warn = document.getElementById("secure-warning");
+    warn.textContent = micReasonNow;
+    warn.classList.remove("hidden");
+  }
+  const buildEl = document.getElementById("build-info");
+  if (buildEl && buildInfo) {
+    buildEl.textContent = buildInfo.sha && buildInfo.sha !== "dev"
+      ? [buildInfo.sha, buildInfo.branch, buildInfo.date].filter(Boolean).join(" · ")
+      : t("settings.unstamped");
+  }
+  if (els.micSelect.options.length === 1 && els.micSelect.options[0].value === "") {
+    els.micSelect.options[0].textContent = engine.active ? t("mic.none") : t("mic.default");
+  }
 });
 initScopeUI({
   host: viz,

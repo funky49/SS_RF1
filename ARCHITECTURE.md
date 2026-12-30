@@ -37,6 +37,7 @@ SS_RF1/
     ├── css/styleguide.css     # 1960s / 1970s / 1980s tokens
     ├── css/app.css
     └── js/                    # ES modules (see Key modules)
+        └── locales/           # en / fr / es / tlh UI catalogs
 ```
 
 ## Core data flow
@@ -44,15 +45,15 @@ SS_RF1/
 ```
 Mic (getUserMedia)
   → AudioEngine
-       ├── analyser      (fftSize 4096)     — DATA, TOYS, strip, scope, detectors
+       ├── analyser      (fftSize 4096)     — DATA, TOOLS, strip, scope, detectors
        ├── specAnalyser  (adaptive 4096–32768) — GRAPH spectrum views via pullSpectrum()
        └── humAnalyser   (fftSize 32768)    — mains hum window every ~250 ms
   → engine.pull() frame { time, timeFloat, freq, freqFloat, sampleRate, fftSize, … }
   → main.js requestAnimationFrame loop
        ├── DATA   — metrics.js + hum.js → DOM
        ├── GRAPH  — visualizers.js (+ scope when Oscilloscope)
-       └── TOYS   — toys.js / detector-ui.js (compute only visible tool; dose can run in bg)
-  → localStorage settings (soundseer.settings.v1, soundseer.units.v1, soundseer.theme.v1, …)
+       └── TOOLS  — toys.js / detector-ui.js (compute only visible tool; dose can run in bg)
+  → localStorage settings (soundseer.settings.v1, soundseer.units.v1, soundseer.theme.v1, soundseer.lang.v1, …)
 ```
 
 - Suspend processing while the page is hidden; resume on return / next tap.
@@ -71,13 +72,14 @@ Mic (getUserMedia)
 | `spectrum-res.js` | Adaptive FFT size / resample / peak labels for low-freq zoom |
 | `spectrum-zoom.js` | Pinch/pan/wheel gestures for frequency axis |
 | `scope.js` / `scope-ui.js` | Oscilloscope DSP + controls |
-| `toys.js` | TOYS panels: flash-to-bang, room size, RPM, leak/hiss, dose, periodicity, pitch, BPM, sound toys |
+| `toys.js` | TOOLS and Toylab panels: flash-to-bang, room size, RPM, leak/hiss, dose, periodicity, pitch, BPM, sound toys |
 | `detectors.js` / `detector-ui.js` | Mosquito + approaching-aircraft pattern spotters |
 | `units.js` / `units-ui.js` | Metric / American formatting + Settings toggle |
 | `theme.js` / `theme-ui.js` / `theme-colors.js` | 1960s / 1970s / 1980s theme, Settings control, canvas color lookup |
+| `lang.js` / `lang-ui.js` / `i18n.js` / `locales/*.js` | English / French / Spanish / Klingon, Settings control, string catalogs |
 | `storage.js` | `localStorage` load/save for tab/viz/zoom/device |
 
-Tests mirror pure logic: `tests/metrics.test.mjs`, `hum.test.mjs`, `detectors.test.mjs`, `scope.test.js`, `spectrum-res.test.js`, `units.test.js`, `theme.test.js`.
+Tests mirror pure logic: `tests/metrics.test.mjs`, `hum.test.mjs`, `detectors.test.mjs`, `scope.test.js`, `spectrum-res.test.js`, `units.test.js`, `theme.test.js`, `lang.test.js`, `i18n.test.js`.
 
 ## External deps
 

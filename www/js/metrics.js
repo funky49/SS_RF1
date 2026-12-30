@@ -1,5 +1,7 @@
 /** DSP helpers + real-world loudness comparisons (relative, uncalibrated). */
 
+import { t } from "./i18n.js";
+
 const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
 
 export const BANDS = [
@@ -14,19 +16,32 @@ export const BANDS = [
 
 /** Approximate dB SPL examples for relative orientation (not calibrated). */
 const LOUDNESS_EXAMPLES = [
-  { db: 20, label: "whisper / rustling leaves" },
-  { db: 30, label: "quiet library" },
-  { db: 40, label: "quiet home" },
-  { db: 50, label: "refrigerator hum" },
-  { db: 60, label: "normal conversation" },
-  { db: 70, label: "vacuum cleaner" },
-  { db: 80, label: "busy street / alarm clock" },
-  { db: 85, label: "motorcycle (nearby)" },
-  { db: 90, label: "lawnmower" },
-  { db: 100, label: "subway / power tools" },
-  { db: 110, label: "rock concert (front)" },
-  { db: 120, label: "siren / thunderclap" },
+  { db: 20, key: "loud.whisper" },
+  { db: 30, key: "loud.library" },
+  { db: 40, key: "loud.home" },
+  { db: 50, key: "loud.fridge" },
+  { db: 60, key: "loud.conversation" },
+  { db: 70, key: "loud.vacuum" },
+  { db: 80, key: "loud.street" },
+  { db: 85, key: "loud.motorcycle" },
+  { db: 90, key: "loud.mower" },
+  { db: 100, key: "loud.subway" },
+  { db: 110, key: "loud.concert" },
+  { db: 120, key: "loud.siren" },
 ];
+
+export function bandLabel(name) {
+  const keys = {
+    "Sub-bass": "band.subBass",
+    Bass: "band.bass",
+    "Low mid": "band.lowMid",
+    Mid: "band.mid",
+    "High mid": "band.highMid",
+    Presence: "band.presence",
+    Brilliance: "band.brilliance",
+  };
+  return t(keys[name] || name);
+}
 
 export function compareLoudness(approxDb) {
   if (!Number.isFinite(approxDb)) return "—";
@@ -39,7 +54,7 @@ export function compareLoudness(approxDb) {
       best = ex;
     }
   }
-  return `~${best.db} dB · ${best.label}`;
+  return `~${best.db} dB · ${t(best.key)}`;
 }
 
 /**
@@ -480,12 +495,7 @@ export class DoseMeter {
       hours,
       dosePct,
       currentDb: approxDb,
-      advice:
-        approxDb >= 100
-          ? "Very loud — limit exposure; use protection."
-          : approxDb >= 85
-            ? "Above ~85 dB — hearing protection recommended for long exposure."
-            : "Below ~85 dB relative — still uncalibrated; take breaks.",
+      adviceKey: approxDb >= 100 ? "dose.very" : approxDb >= 85 ? "dose.high" : "dose.low",
     };
   }
 }

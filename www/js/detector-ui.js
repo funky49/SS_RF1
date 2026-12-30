@@ -10,6 +10,7 @@ import {
   median,
 } from "./detectors.js";
 import { getThemeColors } from "./theme-colors.js";
+import { t } from "./i18n.js";
 
 const ANALYSIS_MS = 100;
 const $ = (id) => document.getElementById(id);
@@ -22,6 +23,12 @@ function panelActive(tool) {
 function setText(id, text) {
   const el = $(id);
   if (el && el.textContent !== text) el.textContent = text;
+}
+
+function aircraftLabel(type) {
+  if (type === "none") return t("ac.none");
+  if (type === "unknown") return t("ac.unknown");
+  return t(`ac.${type}`);
 }
 
 /**
@@ -101,11 +108,11 @@ export class DetectorsUI {
 
   _idle(kind) {
     if (kind === "mq") {
-      setText("mq-result", "Enable mic to start");
+      setText("mq-result", t("det.enableMic"));
       this._setMeter("none", 0);
     } else {
-      setText("ac-result", "Enable mic to start");
-      setText("ac-conf", "Listening…");
+      setText("ac-result", t("det.enableMic"));
+      setText("ac-conf", t("det.listening"));
     }
   }
 
@@ -126,16 +133,16 @@ export class DetectorsUI {
     const r = this.mosquito.update(analysis, nowSec);
 
     this._setMeter(r.level, r.confidence);
-    const label = { none: "No mosquito-like tone", possible: "Possible mosquito", likely: "Likely mosquito" }[r.level];
+    const label = { none: t("mq.resultNone"), possible: t("mq.resultPossible"), likely: t("mq.resultLikely") }[r.level];
     setText("mq-result", label);
     setText("mq-hz", r.level === "none" ? "— Hz" : `${r.hz.toFixed(0)} Hz`);
     setText("mq-snr", r.snrDb > 0 ? `${r.snrDb.toFixed(0)} dB` : "— dB");
     setText("mq-stab", r.candidateHz ? `${Math.round(r.stability * 100)}%` : "—");
-    setText("mq-harm", r.candidateHz ? `${r.harmonics} of 2 (2x, 3x)` : "—");
+    setText("mq-harm", r.candidateHz ? t("mq.harmOf", { n: r.harmonics }) : "—");
 
     let note = "";
-    if (r.mains) note = "Looks like 50/60 Hz mains hum (fan, charger, transformer) — confidence reduced.";
-    else if (r.level === "possible" && !r.harmonics) note = "Steady tone found but no harmonics — could be a whistle, beep or electronics.";
+    if (r.mains) note = t("mq.mains");
+    else if (r.level === "possible" && !r.harmonics) note = t("mq.noHarm");
     setText("mq-note", note);
 
     this._drawMosquito(frame, binHz, r);
@@ -149,7 +156,12 @@ export class DetectorsUI {
     this.lastAlertAt = nowSec;
     const d = new Date();
     const hh = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
-    this.mqLog.unshift(`${hh} · likely · ${r.hz.toFixed(0)} Hz · ${Math.round(r.confidence * 100)}% · ${r.harmonics} harmonic${r.harmonics === 1 ? "" : "s"}`);
+    this.mqLog.unshift({
+      hh,
+      hz: r.hz.toFixed(0),
+      pct: Math.round(r.confidence * 100),
+      n: r.harmonics,
+    });
     this.mqLog.length = Math.min(this.mqLog.length, 25);
     this._renderLog();
     if ($("mq-vibrate")?.checked) navigator.vibrate?.([120, 80, 120]);
@@ -160,8 +172,13 @@ export class DetectorsUI {
     const ol = $("mq-log");
     if (!ol) return;
     ol.innerHTML = this.mqLog.length
-      ? this.mqLog.map((t) => `<li>${t}</li>`).join("")
-      : '<li class="empty">No detections yet.</li>';
+      ? this.mqLog
+          .map((row) => {
+            const harm = row.n === 1 ? t("mq.harmonic") : t("mq.harmonicsWord");
+            return `<li>${t("mq.logLine", { time: row.hh, likely: t("mq.likely"), hz: row.hz, pct: row.pct, n: row.n, harm })}</li>`;
+          })
+          .join("")
+      : `<li class="empty">${t("mq.empty")}</li>`;
   }
 
   _beep(dur) {
@@ -237,7 +254,7 @@ export class DetectorsUI {
     ctx.setLineDash([]);
     ctx.fillStyle = colors.muted;
     ctx.font = `11px ${colors.fontMono}`;
-    ctx.fillText("noise floor", 6, yOf(floor) - 4);
+    ctx.fillText(t("mq.noiseFloor"), 6, yOf(floor) - 4);
 
     if (r.candidateHz >= MOSQUITO_BAND.min && r.candidateHz <= MOSQUITO_BAND.max && r.stability >= 0.5) {
       const x = ((r.candidateHz - MOSQUITO_BAND.min) / (MOSQUITO_BAND.max - MOSQUITO_BAND.min)) * w;
@@ -267,12 +284,12 @@ export class DetectorsUI {
       envRate: this.envelope ? this.envelope.envRate : 0,
     });
 
-    setText("ac-result", r.type === "none" ? "No aircraft-like sound" : r.label);
+    setText("ac-result", aircraftLabel(r.type));
     setText(
       "ac-conf",
       r.type === "none"
-        ? "Listening… (needs a sustained pattern above the room noise)"
-        : `Confidence ${Math.round(r.confidence * 100)}% (${confidenceBand(r.confidence)}) · sound pattern only`
+        ? t("ac.listenNeed")
+        : t("ac.confidence", { pct: Math.round(r.confidence * 100), band: t(`ac.${confidenceBand(r.confidence)}`) })
     );
     const bar = $("ac-bar");
     if (bar) bar.style.width = `${Math.round(r.confidence * 100)}%`;
@@ -280,16 +297,19 @@ export class DetectorsUI {
     const a = r.approach;
     const badge = $("ac-trend");
     if (badge) {
-      badge.textContent = r.type === "none" ? "—" : a.state;
+      badge.textContent = r.type === "none" ? "—" : t(`ac.${a.state}`);
       badge.className = `trend-badge ${r.type === "none" ? "steady" : a.state}`;
     }
     setText(
       "ac-trend-detail",
-      `${a.levelSlopeDbPerSec >= 0 ? "+" : "−"}${Math.abs(a.levelSlopeDbPerSec).toFixed(2)} dB/s over ~10 s · trend confidence ${Math.round(a.confidence * 100)}%`
+      t("ac.trend", {
+        slope: `${a.levelSlopeDbPerSec >= 0 ? "+" : "−"}${Math.abs(a.levelSlopeDbPerSec).toFixed(2)}`,
+        pct: Math.round(a.confidence * 100),
+      })
     );
     setText("ac-dom", r.dominantHz ? `${r.dominantHz.toFixed(0)} Hz` : "— Hz");
     setText("ac-mod", r.modHz && r.modDepth >= 0.05 ? `${r.modHz.toFixed(1)} Hz · ${Math.round(r.modDepth * 100)}%` : "—");
-    setText("ac-f0", r.f0Hz ? `${r.f0Hz.toFixed(0)} Hz · ${r.harmonics} harm.` : "—");
+    setText("ac-f0", r.f0Hz ? t("ac.harmShort", { hz: r.f0Hz.toFixed(0), n: r.harmonics }) : "—");
     setText("ac-level", `${r.levelDb.toFixed(1)} dB (+${r.aboveFloorDb.toFixed(1)})`);
     setText("ac-slope", `${a.levelSlopeDbPerSec >= 0 ? "+" : "−"}${Math.abs(a.levelSlopeDbPerSec).toFixed(2)} dB/s`);
     setText(
@@ -297,6 +317,10 @@ export class DetectorsUI {
       r.tonalHz ? `${a.pitchSlopeHzPerSec >= 0 ? "+" : "−"}${Math.abs(a.pitchSlopeHzPerSec).toFixed(1)} Hz/s` : "—"
     );
     this._drawSparkline(nowSec, r);
+  }
+
+  onLangChange() {
+    this._renderLog();
   }
 
   _drawSparkline(nowSec, r) {

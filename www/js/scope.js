@@ -5,6 +5,7 @@
  */
 
 import { getThemeColors } from "./theme-colors.js";
+import { t } from "./i18n.js";
 
 export const TIME_DIVS_MS = [0.2, 0.5, 1, 2, 5, 10];
 export const GAINS = [1, 2, 4, 8, 16];
@@ -577,13 +578,14 @@ export class OscilloscopeView {
       ctx.fillText(text, x, y);
     };
     const dim = colors.label;
-    halo(`${formatTimeDiv(tdv.timeDivMs)}${tdv.clamped ? " (max)" : ""}`, pad, h - pad, tdv.clamped ? `rgb(${AMBER})` : dim);
+    const trigText = { STOP: t("scope.stop"), "TRIG'D": t("scope.trigd"), WAIT: t("scope.wait"), AUTO: t("scope.autoTrig"), FREE: t("scope.free") }[trigLabel] || trigLabel;
+    halo(`${formatTimeDiv(tdv.timeDivMs)}${tdv.clamped ? " " + t("scope.max") : ""}`, pad, h - pad, tdv.clamped ? `rgb(${AMBER})` : dim);
     halo(`${formatUnitsPerDiv(unitsPerDiv(cfg.gain))} · x${cfg.gain}`, pad, fs + pad, dim);
     const trigColor = trigLabel === "TRIG'D" ? colors.trace : trigLabel === "WAIT" ? `rgb(${AMBER})` : dim;
-    halo(trigLabel, w - pad - 10 * dpr, fs + pad, trigColor, "right");
-    halo("uncalibrated", w - pad, h - pad, colors.muted, "right");
+    halo(trigText, w - pad - 10 * dpr, fs + pad, trigColor, "right");
+    halo(t("scope.uncalibrated"), w - pad, h - pad, colors.muted, "right");
     if (tdv.clamped) {
-      halo(`${formatTimeDiv(tdv.requestedMs)}: buffer too short, clamped`, w / 2, h - pad - fs * 1.3, `rgb(${AMBER})`, "center");
+      halo(t("scope.clamped", { div: formatTimeDiv(tdv.requestedMs) }), w / 2, h - pad - fs * 1.3, `rgb(${AMBER})`, "center");
     }
     ctx.restore();
   }

@@ -9,7 +9,7 @@ Repo: [funky49/SS_RF1](https://github.com/funky49/SS_RF1) (SpectraSeer refactor)
 - **Top strip** — live mic waveform  
 - **DATA** — dB, RMS, peak (+ hold), pitch/note, ZCR, spectral centroid, **mains hum (50 / 60 Hz)**, loudness with real-world comparisons, mic disclaimer, multi-mic best-input picker; "What do these mean?" shows a definition under every value  
 - **GRAPH** — waveform, oscilloscope, FFT bars, spectrogram, circular/radial, waterfall; zoom presets; frequency band color markers; frequency-axis zoom/pan and band zoom buttons; fullscreen + portrait (View / Zoom / Exit stay on screen in fullscreen; Esc also exits); the part of a view above Nyquist is shaded  
-- **TOYS** — Settings (units: Metric / American; theme: 1960s / 1970s / 1980s), mic/device info, sound toys (sweep, Quindar, bird, noise+HPF), flash-to-bang, room size, RPM, leak/hiss, loudness dose, periodicity, pitch/note, BPM (auto + tap), **mosquito detector**, **approaching-aircraft detector**
+- **TOOLS** — Settings (units: Metric / American; language: English / Français / Español / Klingon; theme: 1960s / 1970s / 1980s), Tools (mic/device info, sound toys, flash-to-bang, room size, RPM, loudness dose, pitch/note), and Toylab (mosquito detector, aircraft detector, leak/hiss, BPM, periodicity)
 
 ### DATA values
 
@@ -37,7 +37,7 @@ Looks for narrow, steady tones at 50 or 60 Hz and their harmonics (100/120, 150/
 - Shows status, mains frequency, the measured fundamental (from the strongest harmonic ÷ its number), the hum level above the noise floor (strongest harmonic) and a bar per harmonic.
 - Phone mics and noise suppression / high-pass filters often remove the 50/60 Hz fundamental itself, so the harmonics count as much as the fundamental (a lone 100 Hz tone reads "possible, 50 Hz"). Musical notes near a harmonic (e.g. G2 98 Hz, D3 146.8 Hz) and tones 3–5 Hz off are rejected in the tests, but a steady machine tone that happens to sit on 100/120 Hz will still read as hum.
 
-### Mosquito + aircraft detectors (TOYS)
+### Mosquito + aircraft detectors (TOOLS → Toylab)
 
 Both are *sound-pattern spotters* built on the shared mic/analyser (no extra mic stream); DSP lives in `www/js/detectors.js`, UI glue in `www/js/detector-ui.js`. They only run while their panel is open and the screen is on.
 
@@ -51,7 +51,7 @@ In FFT bars, spectrogram, waterfall and radial views you can zoom into the frequ
 - **Pinch** with two fingers to zoom, **drag** to pan; on desktop use the **mouse wheel** to zoom and **drag** to pan (horizontal wheel/shift+wheel pans). **Double-tap / double-click** resets the view.
 - **Band buttons** under the graph (All, Sub-bass 20–60 Hz, Bass, Low mid, Mid, High mid, Presence, Brilliance) animate the view to that band; the strip scrolls horizontally on small screens. Manual pinch/pan clears the highlighted button.
 - The view is limited to 20 Hz up to the top of the selected **Zoom** preset. Picking a preset (20–80, 80–3000, 20–20k, 20–64k) resets the view to that range. Zoom state is not persisted.
-- **Low-frequency resolution** — the spectrum views use their own analyser whose FFT size follows the visible range (`www/js/spectrum-res.js`): enough for ~128 bins across the view, from 4096 up to 32768 points. At 48 kHz the 20–80 Hz view goes from 11.7 Hz bins (5 bins, blocky) to 1.46 Hz bins (41 bins). 32768 is used only when the view tops out at ≤ 300 Hz (FFT bars, radial); spectrogram and waterfall stop at 16384 (2.9 Hz bins, ~0.34 s window) to keep onsets readable; views up to 1.2 kHz get ≤ 16384, wider views ≤ 8192, and full-range views stay at 4096. When bins are ≥ 2 px wide, FFT bars become a smooth curve and the three strongest peaks are labeled with parabolically interpolated Hz. Peak hold resets when the FFT size changes. DATA, TOYS, detectors and the oscilloscope keep the fixed 4096-point analyser.
+- **Low-frequency resolution** — the spectrum views use their own analyser whose FFT size follows the visible range (`www/js/spectrum-res.js`): enough for ~128 bins across the view, from 4096 up to 32768 points. At 48 kHz the 20–80 Hz view goes from 11.7 Hz bins (5 bins, blocky) to 1.46 Hz bins (41 bins). 32768 is used only when the view tops out at ≤ 300 Hz (FFT bars, radial); spectrogram and waterfall stop at 16384 (2.9 Hz bins, ~0.34 s window) to keep onsets readable; views up to 1.2 kHz get ≤ 16384, wider views ≤ 8192, and full-range views stay at 4096. When bins are ≥ 2 px wide, FFT bars become a smooth curve and the three strongest peaks are labeled with parabolically interpolated Hz. Peak hold resets when the FFT size changes. DATA, TOOLS, detectors and the oscilloscope keep the fixed 4096-point analyser.
 
 ### Oscilloscope (GRAPH → View → Oscilloscope)
 
@@ -128,17 +128,21 @@ npx cap open android
 |--------|---------|
 | `npm start` | Zero-dependency static server for `www` on port 4173 (prints local + LAN URLs) |
 | `npm run serve` | Same as `npm start` |
-| `npm test` | Node unit tests (`tests/*.test.js`, `tests/*.test.mjs`; Node 18+): metrics/pitch, hum detector, detectors, scope, spectrum resolution, units, theme |
+| `npm test` | Node unit tests (`tests/*.test.js`, `tests/*.test.mjs`; Node 18+): metrics/pitch, hum detector, detectors, scope, spectrum resolution, units, theme, language |
 | `npm run cap:sync` | Copy web assets into Android project |
 | `npm run cap:open:android` | Open Android Studio |
 
 ## Units (Metric / American)
 
-TOYS → Settings has a Metric / American toggle, saved in `localStorage` (`soundseer.units.v1`). The default comes from `navigator.language` (`*-US` → American, otherwise Metric); a saved choice wins. Frequencies, dB, BPM and RPM are never converted.
+TOOLS → Settings has a Metric / American toggle, saved in `localStorage` (`soundseer.units.v1`). The default comes from `navigator.language` (`*-US` → American, otherwise Metric); a saved choice wins. Frequencies, dB, BPM and RPM are never converted.
 
 ## Theme (1960s / 1970s / 1980s)
 
-TOYS → Settings has a Theme control under Units. The choice is saved in `localStorage` (`soundseer.theme.v1`) and applied as `document.documentElement.dataset.theme`. Missing or invalid values use **1980s**. Tokens live in `www/css/styleguide.css`. Fonts are local system stacks; the app does not load Google Fonts. Frequency-band colors, peak hold, warnings, and danger stay the same in every theme. Canvas traces, grids, and instrument labels follow the active theme.
+TOOLS → Settings has a Theme control under Language. The choice is saved in `localStorage` (`soundseer.theme.v1`) and applied as `document.documentElement.dataset.theme`. Missing or invalid values use **1980s**. Tokens live in `www/css/styleguide.css`. Fonts are local system stacks; the app does not load Google Fonts. Frequency-band colors, peak hold, warnings, and danger stay the same in every theme. Canvas traces, grids, and instrument labels follow the active theme.
+
+## Language (English / Français / Español / tlhIngan Hol)
+
+TOOLS → Settings has a Language control under Units. The choice is saved in `localStorage` (`soundseer.lang.v1`) and applied as `document.documentElement.lang`. Missing or invalid values use **English** (`en`). The default does not follow `navigator.language`. Codes: `en`, `fr`, `es`, `tlh`. In English, French, and Spanish the Klingon button reads **Klingon**. When the UI is already Klingon, that button reads **tlhIngan Hol**. Klingon uses Latin orthography; DSP tokens such as Hz, dB, FFT, and note names stay readable. Strings live in `www/js/locales/` and are applied by `www/js/i18n.js` with no framework.
 
 Reuse in new tools with `www/js/units.js`: compute in SI, format for display, and re-render on change.
 
@@ -156,7 +160,7 @@ onUnitsChange(() => render());                             // live updates
 
 In HTML, `<span data-unit="temperature">°C</span>` is relabelled automatically (`temperature`, `length`, `distance`, `speed`). Run the unit tests with `npm test`.
 
-### TOYS notes
+### TOOLS notes
 
 - Pitch / note, periodicity and RPM use the same pitch estimator as DATA (pitch finder 20 Hz–2 kHz, RPM/periodicity 20–400 Hz). Tools only compute while their panel is visible; the loudness dose keeps accumulating in the background while running.
 - **Room size** waits until the clap has scrolled into the first quarter of the 4096-sample window, then measures the delay to the first echo that rises out of the clap's decay (`findEcho` in `metrics.js`), so it reaches surfaces up to ~14 m away.
@@ -165,7 +169,7 @@ In HTML, `<span data-unit="temperature">°C</span>` is relabelled automatically 
 
 ### Build stamp
 
-TOYS → Settings shows the build. `www/build-info.json` is committed with placeholder values (so local runs do not 404) and the Pages workflow overwrites it with the commit SHA and date at deploy time.
+TOOLS → Settings shows the build. `www/build-info.json` is committed with placeholder values (so local runs do not 404) and the Pages workflow overwrites it with the commit SHA and date at deploy time.
 
 ## Disclaimer
 

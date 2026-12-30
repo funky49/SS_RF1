@@ -1,4 +1,5 @@
-import { BANDS, parseZoom } from "./metrics.js";
+import { BANDS, parseZoom, bandLabel } from "./metrics.js";
+import { t } from "./i18n.js";
 import { OscilloscopeView } from "./scope.js";
 import { chooseFftSize, resampleSpectrum, findSpectrumPeaks } from "./spectrum-res.js";
 import { getThemeColors } from "./theme-colors.js";
@@ -93,7 +94,8 @@ export function drawBandMarkers(ctx, width, height, minHz, maxHz, vertical = fal
       ctx.globalAlpha = 1;
       if (yEdge - yTop > 14 * dpr) {
         ctx.fillStyle = band.color;
-        ctx.fillText(band.name, width - ctx.measureText(band.name).width - 4 * dpr, yTop + 2 * dpr);
+        const name = bandLabel(band.name);
+        ctx.fillText(name, width - ctx.measureText(name).width - 4 * dpr, yTop + 2 * dpr);
       }
     } else {
       ctx.fillRect(a, 0, Math.max(1, b - a), height);
@@ -103,9 +105,10 @@ export function drawBandMarkers(ctx, width, height, minHz, maxHz, vertical = fal
       ctx.lineTo(a + 0.5, height);
       ctx.stroke();
       ctx.globalAlpha = 1;
-      if (b - a > ctx.measureText(band.name).width + 6 * dpr) {
+      const name = bandLabel(band.name);
+      if (b - a > ctx.measureText(name).width + 6 * dpr) {
         ctx.fillStyle = band.color;
-        ctx.fillText(band.name, a + 3 * dpr, 2 * dpr);
+        ctx.fillText(name, a + 3 * dpr, 2 * dpr);
       }
     }
   }
@@ -171,7 +174,7 @@ function drawNyquist(ctx, width, height, minHz, maxHz, nyquist, vertical = false
   else ctx.fillRect(p, 0, width - p, height);
   ctx.font = monoFont(10 * dpr);
   ctx.fillStyle = colors.muted;
-  const label = `above Nyquist (${formatHz(nyquist)} Hz): no data`;
+  const label = t("graph.nyquist", { hz: formatHz(nyquist) });
   if (vertical) {
     ctx.textBaseline = "bottom";
     if (height - p > 16 * dpr) ctx.fillText(label, 6 * dpr, height - p - 4 * dpr);
@@ -198,9 +201,9 @@ export function renderBandButtons(el, onPick) {
     btn.addEventListener("click", () => onPick(key));
     el.appendChild(btn);
   };
-  make(ALL_BAND_KEY, "All", "", getThemeColors().muted);
+  make(ALL_BAND_KEY, t("graph.all"), "", getThemeColors().muted);
   for (const b of BANDS) {
-    make(b.name, b.name, `${formatHz(b.min)}–${formatHz(b.max)}`, b.color);
+    make(b.name, bandLabel(b.name), `${formatHz(b.min)}–${formatHz(b.max)}`, b.color);
   }
 }
 
@@ -369,7 +372,7 @@ export class VisualizerHost {
     if (!frame) {
       ctx.fillStyle = colors.muted;
       ctx.font = monoFont(12 * (window.devicePixelRatio || 1));
-      ctx.fillText("Enable mic to visualize", 16, h / 2);
+      ctx.fillText(t("graph.enableMic"), 16, h / 2);
       return;
     }
 
