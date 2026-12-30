@@ -14,7 +14,7 @@ import {
   findEcho,
   DoseMeter,
   BpmTracker,
-} from "../www/js/metrics.js";
+} from "../src/utils/metrics.ts";
 
 const N = 4096;
 const win = (sig, n = N, offset = 1000) => sig.subarray(offset, offset + n);

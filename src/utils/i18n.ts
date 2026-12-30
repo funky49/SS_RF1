@@ -1,8 +1,8 @@
-import { getLang, type LangId } from "./lang";
-import en from "./localeEn";
-import fr from "./localeFr";
-import es from "./localeEs";
-import tlh from "./localeTlh";
+import { getLang, type LangId } from "./lang.ts";
+import en from "./localeEn.ts";
+import fr from "./localeFr.ts";
+import es from "./localeEs.ts";
+import tlh from "./localeTlh.ts";
 
 const CATALOGS: Record<LangId, Record<string, string>> = { en, fr, es, tlh };
 

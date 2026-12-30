@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SR, noise, tones, mix } from "./helpers.mjs";
-import { analyzeHum, HumTracker, decimateForHum, designLowpass } from "../www/js/hum.js";
+import { analyzeHum, HumTracker, decimateForHum, designLowpass } from "../src/utils/hum.ts";
 
 const WINDOW = 32768;
 const STEP_SEC = 0.25;

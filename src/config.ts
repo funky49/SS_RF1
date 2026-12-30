@@ -43,6 +43,9 @@ export const DEFAULT_VIZ = "fft";
 export const DEFAULT_TOOL = "info";
 
 export const SPLASH_MS = 1600;
+export const HUM_INTERVAL_MS = 250;
+export const ANALYSER_FFT_SIZE = 4096;
+export const HUM_FFT_SIZE = 32768;
 
 export const THEME_CANVAS: Record<ThemeId, string> = {
   "1960s": "#2d3438",

@@ -1,5 +1,5 @@
-import { DEFAULT_LANG, LANG_KEY, LANGS, type LangId } from "../config";
-import { isLangValue, readPaintCache, writePref } from "./storage";
+import { DEFAULT_LANG, LANG_KEY, LANGS, type LangId } from "../config.ts";
+import { isLangValue, readPaintCache, writePref } from "./storage.ts";
 
 type Listener = (lang: LangId) => void;
 
