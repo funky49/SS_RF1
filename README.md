@@ -69,7 +69,7 @@ Open **https://funky49.github.io/SS_RF1/** in Android Chrome and tap **Enable mi
 
 ## Run locally (no build, no Android tooling)
 
-`www/` is plain HTML/CSS/ES modules. There is no build step; any static web server works.
+`www/` is plain HTML/CSS/ES modules. There is no build step; any static web server works. `www/` is still the shipped app; the React shell in `src/` is unreleased and is opened with `npm run dev` (Node 22+ for the TypeScript shell tests).
 
 ```bash
 npm install   # optional for the web app; only the Capacitor shell needs the packages
