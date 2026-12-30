@@ -9,7 +9,7 @@ Repo: [funky49/SS_RF1](https://github.com/funky49/SS_RF1) (SpectraSeer refactor)
 - **Top strip** — live mic waveform  
 - **DATA** — dB, RMS, peak (+ hold), pitch/note, ZCR, spectral centroid, **mains hum (50 / 60 Hz)**, loudness with real-world comparisons, mic disclaimer, multi-mic best-input picker; "What do these mean?" shows a definition under every value  
 - **GRAPH** — waveform, oscilloscope, FFT bars, spectrogram, circular/radial, waterfall; zoom presets; frequency band color markers; frequency-axis zoom/pan and band zoom buttons; fullscreen + portrait (View / Zoom / Exit stay on screen in fullscreen; Esc also exits); the part of a view above Nyquist is shaded  
-- **TOYS** — Settings (units: Metric / American; theme: 1960s / 1970s / 1980s; language: English / Français / Español / tlhIngan Hol), mic/device info, sound toys (sweep, Quindar, bird, noise+HPF), flash-to-bang, room size, RPM, leak/hiss, loudness dose, periodicity, pitch/note, BPM (auto + tap), **mosquito detector**, **approaching-aircraft detector**
+- **TOYS** — Settings (units: Metric / American; theme: 1960s / 1970s / 1980s; language: English / Français / Español / Klingon), mic/device info, sound toys (sweep, Quindar, bird, noise+HPF), flash-to-bang, room size, RPM, leak/hiss, loudness dose, periodicity, pitch/note, BPM (auto + tap), **mosquito detector**, **approaching-aircraft detector**
 
 ### DATA values
 
@@ -142,7 +142,7 @@ TOYS → Settings has a Theme control under Units. The choice is saved in `local
 
 ## Language (English / Français / Español / tlhIngan Hol)
 
-TOYS → Settings has a Language control under Theme. The choice is saved in `localStorage` (`soundseer.lang.v1`) and applied as `document.documentElement.lang`. Missing or invalid values use **English** (`en`). The default does not follow `navigator.language`. Codes: `en`, `fr`, `es`, `tlh`. Klingon uses Latin orthography; DSP tokens such as Hz, dB, FFT, and note names stay readable. Strings live in `www/js/locales/` and are applied by `www/js/i18n.js` with no framework.
+TOYS → Settings has a Language control under Theme. The choice is saved in `localStorage` (`soundseer.lang.v1`) and applied as `document.documentElement.lang`. Missing or invalid values use **English** (`en`). The default does not follow `navigator.language`. Codes: `en`, `fr`, `es`, `tlh`. In English, French, and Spanish the Klingon button reads **Klingon**. When the UI is already Klingon, that button reads **tlhIngan Hol**. Klingon uses Latin orthography; DSP tokens such as Hz, dB, FFT, and note names stay readable. Strings live in `www/js/locales/` and are applied by `www/js/i18n.js` with no framework.
 
 Reuse in new tools with `www/js/units.js`: compute in SI, format for display, and re-render on change.
 
