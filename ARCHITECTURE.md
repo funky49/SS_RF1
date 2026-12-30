@@ -34,6 +34,7 @@ SS_RF1/
 └── www/                       # Web app (Capacitor webDir + Pages payload)
     ├── index.html
     ├── build-info.json        # Placeholder locally; stamped on Pages deploy
+    ├── css/styleguide.css     # 1960s / 1970s / 1980s tokens
     ├── css/app.css
     └── js/                    # ES modules (see Key modules)
 ```
@@ -51,7 +52,7 @@ Mic (getUserMedia)
        ├── DATA   — metrics.js + hum.js → DOM
        ├── GRAPH  — visualizers.js (+ scope when Oscilloscope)
        └── TOYS   — toys.js / detector-ui.js (compute only visible tool; dose can run in bg)
-  → localStorage settings (soundseer.settings.v1, soundseer.units.v1, …)
+  → localStorage settings (soundseer.settings.v1, soundseer.units.v1, soundseer.theme.v1, …)
 ```
 
 - Suspend processing while the page is hidden; resume on return / next tap.
@@ -73,9 +74,10 @@ Mic (getUserMedia)
 | `toys.js` | TOYS panels: flash-to-bang, room size, RPM, leak/hiss, dose, periodicity, pitch, BPM, sound toys |
 | `detectors.js` / `detector-ui.js` | Mosquito + approaching-aircraft pattern spotters |
 | `units.js` / `units-ui.js` | Metric / American formatting + Settings toggle |
+| `theme.js` / `theme-ui.js` / `theme-colors.js` | 1960s / 1970s / 1980s theme, Settings control, canvas color lookup |
 | `storage.js` | `localStorage` load/save for tab/viz/zoom/device |
 
-Tests mirror pure logic: `tests/metrics.test.mjs`, `hum.test.mjs`, `detectors.test.mjs`, `scope.test.js`, `spectrum-res.test.js`, `units.test.js`.
+Tests mirror pure logic: `tests/metrics.test.mjs`, `hum.test.mjs`, `detectors.test.mjs`, `scope.test.js`, `spectrum-res.test.js`, `units.test.js`, `theme.test.js`.
 
 ## External deps
 
@@ -83,7 +85,7 @@ Tests mirror pure logic: `tests/metrics.test.mjs`, `hum.test.mjs`, `detectors.te
 |-----|-----|
 | `@capacitor/core`, `@capacitor/android`, `@capacitor/cli` | Optional Android shell / sync |
 | Node built-ins only in `scripts/serve.mjs` | Local static serve (no `serve` npm package required) |
-| Google Fonts | IBM Plex Mono + Syne (linked from `www/index.html`) |
+| Local system fonts | Theme stacks in `www/css/styleguide.css` (no CDN fonts) |
 | GitHub Pages | HTTPS hosting of `www/` |
 | Android permissions | `RECORD_AUDIO`, `INTERNET`, `MODIFY_AUDIO_SETTINGS` |
 

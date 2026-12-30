@@ -9,7 +9,7 @@ Repo: [funky49/SS_RF1](https://github.com/funky49/SS_RF1) (SpectraSeer refactor)
 - **Top strip** — live mic waveform  
 - **DATA** — dB, RMS, peak (+ hold), pitch/note, ZCR, spectral centroid, **mains hum (50 / 60 Hz)**, loudness with real-world comparisons, mic disclaimer, multi-mic best-input picker; "What do these mean?" shows a definition under every value  
 - **GRAPH** — waveform, oscilloscope, FFT bars, spectrogram, circular/radial, waterfall; zoom presets; frequency band color markers; frequency-axis zoom/pan and band zoom buttons; fullscreen + portrait (View / Zoom / Exit stay on screen in fullscreen; Esc also exits); the part of a view above Nyquist is shaded  
-- **TOYS** — Settings (units: Metric / American), mic/device info, sound toys (sweep, Quindar, bird, noise+HPF), flash-to-bang, room size, RPM, leak/hiss, loudness dose, periodicity, pitch/note, BPM (auto + tap), **mosquito detector**, **approaching-aircraft detector**
+- **TOYS** — Settings (units: Metric / American; theme: 1960s / 1970s / 1980s), mic/device info, sound toys (sweep, Quindar, bird, noise+HPF), flash-to-bang, room size, RPM, leak/hiss, loudness dose, periodicity, pitch/note, BPM (auto + tap), **mosquito detector**, **approaching-aircraft detector**
 
 ### DATA values
 
@@ -128,13 +128,17 @@ npx cap open android
 |--------|---------|
 | `npm start` | Zero-dependency static server for `www` on port 4173 (prints local + LAN URLs) |
 | `npm run serve` | Same as `npm start` |
-| `npm test` | Node unit tests (`tests/*.test.js`, `tests/*.test.mjs`; Node 18+): metrics/pitch, hum detector, detectors, scope, spectrum resolution, units |
+| `npm test` | Node unit tests (`tests/*.test.js`, `tests/*.test.mjs`; Node 18+): metrics/pitch, hum detector, detectors, scope, spectrum resolution, units, theme |
 | `npm run cap:sync` | Copy web assets into Android project |
 | `npm run cap:open:android` | Open Android Studio |
 
 ## Units (Metric / American)
 
 TOYS → Settings has a Metric / American toggle, saved in `localStorage` (`soundseer.units.v1`). The default comes from `navigator.language` (`*-US` → American, otherwise Metric); a saved choice wins. Frequencies, dB, BPM and RPM are never converted.
+
+## Theme (1960s / 1970s / 1980s)
+
+TOYS → Settings has a Theme control under Units. The choice is saved in `localStorage` (`soundseer.theme.v1`) and applied as `document.documentElement.dataset.theme`. Missing or invalid values use **1980s**. Tokens live in `www/css/styleguide.css`. Fonts are local system stacks; the app does not load Google Fonts. Frequency-band colors, peak hold, warnings, and danger stay the same in every theme. Canvas traces, grids, and instrument labels follow the active theme.
 
 Reuse in new tools with `www/js/units.js`: compute in SI, format for display, and re-render on change.
 

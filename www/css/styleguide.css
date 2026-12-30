@@ -1,0 +1,172 @@
+/* ==========================================================================
+   SpectraSeer retro hardware tokens
+   Default: 1980s (:root and [data-theme="1980s"])
+   Switch: document.documentElement.dataset.theme = '1960s' | '1970s' | '1980s'
+   Local CSS only — no CDN fonts.
+   Chassis tokens follow the project retro hardware style guide.
+   ========================================================================== */
+
+:root,
+[data-theme="1980s"] {
+  --touch-target-min: 44px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  /* 1980s: matte black ABS, gunmetal, LED readouts */
+  --bg-canvas: #121315;
+  --bg-panel: #1f2226;
+  --bg-surface: #0b0c0e;
+  --text-primary: #eef1f4;
+  --text-on-dark: #39ff14;
+  --text-muted: #8b9299;
+  --accent-primary: #ff3b30;
+  --accent-secondary: #ffbe0b;
+  --border-color: #363a40;
+
+  --font-display: "Arial Black", Impact, sans-serif;
+  --font-body: system-ui, -apple-system, sans-serif;
+  --font-mono: "Courier New", Courier, monospace;
+  --font-weight-label: 800;
+  --letter-spacing-label: 0.1em;
+
+  --radius-panel: 6px;
+  --radius-control: 2px;
+  --radius-button: 2px;
+  --border-width: 1px;
+  --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px rgba(0, 0, 0, 0.7);
+  --shadow-control: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 2px 0 #000000;
+  --surface-pattern: none;
+  --surface-pattern-size: auto;
+
+  /* SpectraSeer roles. Semantic warn/danger/peak/bands stay constant below. */
+  --on-accent: #121315;
+  --on-warn: #121315;
+  --text-on-canvas: #eef1f4;
+  --muted-on-canvas: #8b9299;
+  --label-on-panel: #8b9299;
+  --trace: #39ff14;
+  --trace-core: #b6ff9a;
+  --instrument-bg: #0b0c0e;
+  --instrument-label: #eef1f4;
+  --instrument-muted: #9aa3a8;
+}
+
+[data-theme="1960s"] {
+  --bg-canvas: #2d3438;
+  --bg-panel: #d8d5c9;
+  --bg-surface: #424b50;
+  --text-primary: #1a1d1f;
+  --text-on-dark: #eae8e1;
+  --text-muted: #545c61;
+  --accent-primary: #c0392b;
+  --accent-secondary: #2e86ab;
+  --border-color: #8f969a;
+
+  --font-display: "Courier New", Courier, monospace;
+  --font-body: "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Courier New", Courier, monospace;
+  --font-weight-label: 700;
+  --letter-spacing-label: 0.08em;
+
+  --radius-panel: 4px;
+  --radius-control: 50%;
+  --radius-button: 3px;
+  --border-width: 2px;
+  --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 4px 10px rgba(0, 0, 0, 0.5);
+  --shadow-control: 0 3px 0 #1f2427, 0 5px 8px rgba(0, 0, 0, 0.45);
+  --surface-pattern: radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 0);
+  --surface-pattern-size: 4px 4px;
+
+  --on-accent: #ffffff;
+  --on-warn: #121315;
+  --text-on-canvas: #eae8e1;
+  --muted-on-canvas: #c5c9c4;
+  --label-on-panel: #545c61;
+  --trace: #2e86ab;
+  --trace-core: #b9d7e6;
+  /* Darker than --bg-surface so semantic band and peak colors stay readable. */
+  --instrument-bg: #1a2024;
+  --instrument-label: #eae8e1;
+  --instrument-muted: #c5cdd0;
+}
+
+[data-theme="1970s"] {
+  --bg-canvas: #3b2a1e;
+  --bg-panel: #cfd3d6;
+  --bg-surface: #1e2124;
+  --text-primary: #1c1f22;
+  --text-on-dark: #f4a261;
+  --text-muted: #5a6065;
+  --accent-primary: #e76f51;
+  --accent-secondary: #2a9d8f;
+  --border-color: #9ea4a8;
+
+  --font-display: "Trebuchet MS", "Helvetica Neue", Arial, sans-serif;
+  --font-body: system-ui, -apple-system, sans-serif;
+  --font-mono: "Lucida Console", Monaco, monospace;
+  --font-weight-label: 600;
+  --letter-spacing-label: 0.05em;
+
+  --radius-panel: 2px;
+  --radius-control: 2px;
+  --radius-button: 2px;
+  --border-width: 1px;
+  --shadow-panel: inset 0 2px 0 rgba(255, 255, 255, 0.7), inset 0 -2px 4px rgba(0, 0, 0, 0.2);
+  --shadow-control: 0 2px 0 #7f868b, 0 3px 6px rgba(0, 0, 0, 0.3);
+  --surface-pattern: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 0px,
+    rgba(255, 255, 255, 0.04) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  --surface-pattern-size: 100% 100%;
+
+  --on-accent: #1c1f22;
+  --on-warn: #121315;
+  --text-on-canvas: #f4a261;
+  --muted-on-canvas: #d7b08a;
+  /* Guide muted #5a6065 is 4.23:1 on silver; this label gray is 5.87:1. */
+  --label-on-panel: #454b50;
+  --trace: #2a9d8f;
+  --trace-core: #8ed9cf;
+  --instrument-bg: #1e2124;
+  --instrument-label: #f4a261;
+  --instrument-muted: #c5cdd0;
+}
+
+/* Semantic colors: identical in every theme. */
+:root,
+[data-theme="1960s"],
+[data-theme="1970s"],
+[data-theme="1980s"] {
+  --warn: #e8a54b;
+  --danger: #e26d5a;
+  --peak: #e26d5a;
+  --peak-fft: #e8a54b;
+  --sub-bass: #6b5cff;
+  --bass: #3d8bfd;
+  --low-mid: #2ec4b6;
+  --mid: #3ecf8e;
+  --high-mid: #e8c547;
+  --presence: #e8a54b;
+  --brilliance: #e26d5a;
+
+  /* Aliases so existing app.css rules keep working during the theme pass. */
+  --bg0: var(--bg-canvas);
+  --bg1: var(--bg-panel);
+  --bg2: var(--bg-surface);
+  --line: var(--border-color);
+  --text: var(--text-primary);
+  --muted: var(--label-on-panel);
+  --accent: var(--trace);
+  --accent-dim: var(--bg-surface);
+  --accent-action: var(--accent-primary);
+}

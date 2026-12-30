@@ -1,16 +1,27 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="1980s">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b1210" />
+  <meta name="theme-color" content="#121315" />
   <meta name="description" content="SpectraSeer — audio tricorder for phone and tablet mics" />
   <title>SpectraSeer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='29' fill='%230b1210' stroke='%233ecf8e' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='15' fill='%233ecf8e'/%3E%3C/svg%3E" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styleguide.css" />
   <link rel="stylesheet" href="css/app.css" />
+  <script>
+    (function () {
+      var theme = "1980s";
+      try {
+        var saved = localStorage.getItem("soundseer.theme.v1");
+        if (saved === "1960s" || saved === "1970s" || saved === "1980s") theme = saved;
+      } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+      var canvas = { "1980s": "#121315", "1960s": "#2d3438", "1970s": "#3b2a1e" };
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", canvas[theme]);
+    })();
+  </script>
 </head>
 <body>
   <div id="splash" class="splash" aria-live="polite">
@@ -164,6 +175,14 @@
             <div class="seg" role="group" aria-labelledby="units-label">
               <button class="seg-btn" type="button" data-units-set="metric" aria-pressed="false">Metric</button>
               <button class="seg-btn" type="button" data-units-set="american" aria-pressed="false">American</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label" id="theme-label">Theme</span>
+            <div class="seg" role="group" aria-labelledby="theme-label">
+              <button class="seg-btn" type="button" data-theme-set="1960s" aria-pressed="false">1960s</button>
+              <button class="seg-btn" type="button" data-theme-set="1970s" aria-pressed="false">1970s</button>
+              <button class="seg-btn" type="button" data-theme-set="1980s" aria-pressed="true">1980s</button>
             </div>
           </div>
           <div class="settings-row settings-build">

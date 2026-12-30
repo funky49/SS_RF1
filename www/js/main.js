@@ -18,6 +18,9 @@ import { VisualizerHost, drawStripWave, renderBandButtons } from "./visualizers.
 import { attachSpectrumGestures } from "./spectrum-zoom.js";
 import { ToysController } from "./toys.js";
 import { bindUnitsUI } from "./units-ui.js";
+import { bindThemeUI } from "./theme-ui.js";
+import { onThemeChange } from "./theme.js";
+import { getThemeColors } from "./theme-colors.js";
 import { initScopeUI } from "./scope-ui.js";
 
 const engine = new AudioEngine();
@@ -450,6 +453,12 @@ document.querySelectorAll(".toy-btn").forEach((btn) => {
 });
 
 bindUnitsUI();
+bindThemeUI();
+onThemeChange(() => {
+  viz.onThemeChanged();
+  const all = bandZoomEl.querySelector('[data-band="all"]');
+  if (all) all.style.setProperty("--c", getThemeColors().muted);
+});
 initScopeUI({
   host: viz,
   vizSelect: els.vizSelect,
