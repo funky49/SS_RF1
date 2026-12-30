@@ -29,6 +29,7 @@ export default {
   "mic.unnamed": "(pong Hutlh)",
 
   "nav.main": "Main",
+  "nav.tools": "TOOLS",
 
   "data.disclaimer": "Device microphone 'ej hardware vo' readings. calibrated SPL meter 'oHbe'. comparisons approximate, orientation neH — medical pagh safety certification 'oHbe'.",
   "data.defsShow": "nuq 'oH Dochmeyvam'e'?",
@@ -159,6 +160,7 @@ export default {
   "tools.bpm": "BPM finder",
   "tools.mosquito": "Mosquito detector",
   "tools.aircraft": "Aircraft detector",
+  "tools.toylab": "Toylab",
 
   "info.title": "Mic & device",
   "info.hint": "best available input automatic wIvlu'chugh. DATA → Input yIchoH.",

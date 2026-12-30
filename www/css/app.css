@@ -419,6 +419,10 @@ select:disabled { opacity: 0.45; }
   color: var(--text-on-canvas);
 }
 
+.toys-nav h2:not(:first-child) {
+  margin-top: 0.75rem;
+}
+
 .loudness-block h2,
 .toy-panel h3 {
   margin: 0 0 0.6rem;

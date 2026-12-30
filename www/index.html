@@ -50,7 +50,7 @@
     <nav class="tabs" role="tablist" aria-label="Main" data-i18n-attr="aria-label:nav.main">
       <button class="tab active" role="tab" aria-selected="true" data-tab="data">DATA</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="graph">GRAPH</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="toys">TOYS</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="toys" data-i18n="nav.tools">TOOLS</button>
     </nav>
 
     <main class="panels">
@@ -170,7 +170,7 @@
         </div>
       </section>
 
-      <!-- TOYS -->
+      <!-- TOOLS -->
       <section id="panel-toys" class="panel" role="tabpanel" hidden>
         <div id="settings-block" class="settings-block">
           <h2 data-i18n="settings.title">Settings</h2>
@@ -182,20 +182,20 @@
             </div>
           </div>
           <div class="settings-row">
-            <span class="settings-label" id="theme-label" data-i18n="settings.theme">Theme</span>
-            <div class="seg" role="group" aria-labelledby="theme-label">
-              <button class="seg-btn" type="button" data-theme-set="1960s" aria-pressed="false">1960s</button>
-              <button class="seg-btn" type="button" data-theme-set="1970s" aria-pressed="false">1970s</button>
-              <button class="seg-btn" type="button" data-theme-set="1980s" aria-pressed="true">1980s</button>
-            </div>
-          </div>
-          <div class="settings-row">
             <span class="settings-label" id="lang-label" data-i18n="settings.language">Language</span>
             <div class="seg seg-lang" role="group" aria-labelledby="lang-label">
               <button class="seg-btn" type="button" data-lang-set="en" aria-pressed="true">English</button>
               <button class="seg-btn" type="button" data-lang-set="fr" aria-pressed="false">Français</button>
               <button class="seg-btn" type="button" data-lang-set="es" aria-pressed="false">Español</button>
               <button class="seg-btn" type="button" data-lang-set="tlh" aria-pressed="false">Klingon</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label" id="theme-label" data-i18n="settings.theme">Theme</span>
+            <div class="seg" role="group" aria-labelledby="theme-label">
+              <button class="seg-btn" type="button" data-theme-set="1960s" aria-pressed="false">1960s</button>
+              <button class="seg-btn" type="button" data-theme-set="1970s" aria-pressed="false">1970s</button>
+              <button class="seg-btn" type="button" data-theme-set="1980s" aria-pressed="true">1980s</button>
             </div>
           </div>
           <div class="settings-row settings-build">
@@ -211,13 +211,14 @@
             <button class="toy-btn" data-tool="flashbang" type="button" data-i18n="tools.flashbang">Flash-to-bang</button>
             <button class="toy-btn" data-tool="room" type="button" data-i18n="tools.room">Room size</button>
             <button class="toy-btn" data-tool="rpm" type="button" data-i18n="tools.rpm">RPM from hum</button>
-            <button class="toy-btn" data-tool="leak" type="button" data-i18n="tools.leak">Leak / hiss</button>
             <button class="toy-btn" data-tool="dose" type="button" data-i18n="tools.dose">Loudness dose</button>
-            <button class="toy-btn" data-tool="periodicity" type="button" data-i18n="tools.periodicity">Periodicity</button>
             <button class="toy-btn" data-tool="pitch" type="button" data-i18n="tools.pitch">Pitch / note</button>
-            <button class="toy-btn" data-tool="bpm" type="button" data-i18n="tools.bpm">BPM finder</button>
+            <h2 data-i18n="tools.toylab">Toylab</h2>
             <button class="toy-btn" data-tool="mosquito" type="button" data-i18n="tools.mosquito">Mosquito detector</button>
             <button class="toy-btn" data-tool="aircraft" type="button" data-i18n="tools.aircraft">Aircraft detector</button>
+            <button class="toy-btn" data-tool="leak" type="button" data-i18n="tools.leak">Leak / hiss</button>
+            <button class="toy-btn" data-tool="bpm" type="button" data-i18n="tools.bpm">BPM finder</button>
+            <button class="toy-btn" data-tool="periodicity" type="button" data-i18n="tools.periodicity">Periodicity</button>
           </aside>
 
           <div class="toy-panels">

@@ -41,6 +41,25 @@ test("t falls back to English for a missing key", () => {
   setLang("en");
 });
 
+test("TOOLS tab label and Toylab grouping", () => {
+  const html = readFileSync(new URL("../www/index.html", import.meta.url), "utf8");
+  assert.match(html, /data-tab="toys"[^>]*data-i18n="nav.tools"[^>]*>TOOLS</);
+  assert.equal(en["nav.tools"], "TOOLS");
+  assert.equal(fr["nav.tools"], "TOOLS");
+  assert.equal(es["nav.tools"], "TOOLS");
+  assert.equal(tlh["nav.tools"], "TOOLS");
+  const labels = [...html.matchAll(/class="settings-label"[^>]*data-i18n="(settings\.[^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(labels, ["settings.units", "settings.language", "settings.theme", "settings.build"]);
+  const nav = html.slice(html.indexOf('class="toys-nav"'), html.indexOf('class="toy-panels"'));
+  const toolsAt = nav.indexOf('data-i18n="tools.title"');
+  const toylabAt = nav.indexOf('data-i18n="tools.toylab"');
+  assert.ok(toolsAt >= 0 && toylabAt > toolsAt);
+  const tools = [...nav.slice(toolsAt, toylabAt).matchAll(/data-tool="([^"]+)"/g)].map((m) => m[1]);
+  const toylab = [...nav.slice(toylabAt).matchAll(/data-tool="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(tools, ["info", "sounds", "flashbang", "room", "rpm", "dose", "pitch"]);
+  assert.deepEqual(toylab, ["mosquito", "aircraft", "leak", "bpm", "periodicity"]);
+});
+
 test("index.html data-i18n keys exist in English", () => {
   const html = readFileSync(new URL("../www/index.html", import.meta.url), "utf8");
   const keys = new Set();

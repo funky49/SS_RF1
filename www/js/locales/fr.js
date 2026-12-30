@@ -29,6 +29,7 @@ export default {
   "mic.unnamed": "(sans nom)",
 
   "nav.main": "Principal",
+  "nav.tools": "TOOLS",
 
   "data.disclaimer": "Les lectures dépendent du microphone et du matériel de cet appareil. Ce n’est pas un sonomètre SPL étalonné. Les comparaisons sont approximatives, pour orientation seulement — pas une certification médicale ou de sécurité.",
   "data.defsShow": "Que signifient ces valeurs ?",
@@ -159,6 +160,7 @@ export default {
   "tools.bpm": "BPM",
   "tools.mosquito": "Détecteur de moustique",
   "tools.aircraft": "Détecteur d’aéronef",
+  "tools.toylab": "Toylab",
 
   "info.title": "Micro et appareil",
   "info.hint": "La meilleure entrée disponible est choisie automatiquement quand c’est possible. Changez via DATA → Entrée.",

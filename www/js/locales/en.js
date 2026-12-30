@@ -29,6 +29,7 @@ export default {
   "mic.unnamed": "(unnamed)",
 
   "nav.main": "Main",
+  "nav.tools": "TOOLS",
 
   "data.disclaimer": "Readings depend on this device’s microphone and hardware. Not a calibrated SPL meter. Comparisons are approximate for orientation only — not medical or safety certification.",
   "data.defsShow": "What do these mean?",
@@ -159,6 +160,7 @@ export default {
   "tools.bpm": "BPM finder",
   "tools.mosquito": "Mosquito detector",
   "tools.aircraft": "Aircraft detector",
+  "tools.toylab": "Toylab",
 
   "info.title": "Mic & device",
   "info.hint": "Best available input is selected automatically when possible. Change via DATA → Input.",
