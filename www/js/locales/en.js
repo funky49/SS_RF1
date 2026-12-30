@@ -29,7 +29,7 @@ export default {
   "mic.unnamed": "(unnamed)",
 
   "nav.main": "Main",
-  "nav.tools": "TOOLS",
+  "nav.tools": "ETC...",
 
   "data.disclaimer": "Readings depend on this device’s microphone and hardware. Not a calibrated SPL meter. Comparisons are approximate for orientation only — not medical or safety certification.",
   "data.defsShow": "What do these mean?",
@@ -94,6 +94,10 @@ export default {
   "graph.circular": "Circular / radial",
   "graph.waterfall": "Waterfall",
   "graph.zoom": "Zoom",
+  "zoom.bass": "Bass",
+  "zoom.voice": "Human Voice",
+  "zoom.hearing": "Human Hearing",
+  "zoom.cat": "Cat Hearing",
   "graph.fullscreen": "Fullscreen",
   "graph.exitFull": "Exit full",
   "graph.resetHold": "Reset hold",

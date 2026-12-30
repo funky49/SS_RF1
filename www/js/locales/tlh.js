@@ -29,7 +29,7 @@ export default {
   "mic.unnamed": "(pong Hutlh)",
 
   "nav.main": "Main",
-  "nav.tools": "TOOLS",
+  "nav.tools": "ETC...",
 
   "data.disclaimer": "Device microphone 'ej hardware vo' readings. calibrated SPL meter 'oHbe'. comparisons approximate, orientation neH — medical pagh safety certification 'oHbe'.",
   "data.defsShow": "nuq 'oH Dochmeyvam'e'?",
@@ -94,6 +94,10 @@ export default {
   "graph.circular": "Circular / radial",
   "graph.waterfall": "Waterfall",
   "graph.zoom": "Zoom",
+  "zoom.bass": "wab bIng",
+  "zoom.voice": "Human ghogh",
+  "zoom.hearing": "Human Qoy",
+  "zoom.cat": "vIghro' Qoy",
   "graph.fullscreen": "Fullscreen",
   "graph.exitFull": "Exit full",
   "graph.resetHold": "hold reset",

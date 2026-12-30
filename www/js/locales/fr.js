@@ -29,7 +29,7 @@ export default {
   "mic.unnamed": "(sans nom)",
 
   "nav.main": "Principal",
-  "nav.tools": "TOOLS",
+  "nav.tools": "ETC...",
 
   "data.disclaimer": "Les lectures dépendent du microphone et du matériel de cet appareil. Ce n’est pas un sonomètre SPL étalonné. Les comparaisons sont approximatives, pour orientation seulement — pas une certification médicale ou de sécurité.",
   "data.defsShow": "Que signifient ces valeurs ?",
@@ -94,6 +94,10 @@ export default {
   "graph.circular": "Circulaire / radial",
   "graph.waterfall": "Cascade",
   "graph.zoom": "Zoom",
+  "zoom.bass": "Grave",
+  "zoom.voice": "Voix humaine",
+  "zoom.hearing": "Audition humaine",
+  "zoom.cat": "Audition du chat",
   "graph.fullscreen": "Plein écran",
   "graph.exitFull": "Quitter",
   "graph.resetHold": "Réinit. maintien",

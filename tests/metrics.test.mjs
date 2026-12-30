@@ -129,6 +129,7 @@ test("relativeDb never returns NaN", () => {
 
 test("parseZoom falls back on bad input", () => {
   assert.deepEqual(parseZoom("20-80"), { minHz: 20, maxHz: 80 });
+  assert.deepEqual(parseZoom("60-2800"), { minHz: 60, maxHz: 2800 });
   assert.deepEqual(parseZoom("bogus"), { minHz: 20, maxHz: 20000 });
   assert.deepEqual(parseZoom(undefined), { minHz: 20, maxHz: 20000 });
 });

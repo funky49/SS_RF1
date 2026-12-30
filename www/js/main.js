@@ -25,6 +25,7 @@ import { initScopeUI } from "./scope-ui.js";
 import { bindLangUI } from "./lang-ui.js";
 import { onLangChange } from "./lang.js";
 import { applyI18n, t } from "./i18n.js";
+import { bindZoomUI } from "./zoom-ui.js";
 
 const engine = new AudioEngine();
 const settings = loadSettings();
@@ -49,7 +50,7 @@ const els = {
   graphStage: document.getElementById("graph-stage"),
   vizCanvas: document.getElementById("viz-canvas"),
   vizSelect: document.getElementById("viz-select"),
-  zoomSelect: document.getElementById("zoom-select"),
+  zoomSelect: bindZoomUI(),
   fullscreen: document.getElementById("btn-fullscreen"),
   resetPeak: document.getElementById("btn-reset-peak"),
   graphPeakReset: document.getElementById("btn-graph-peak-reset"),
@@ -202,6 +203,7 @@ document.querySelectorAll(".tab").forEach((tab) => {
 });
 
 if (!VIZ_MODES.includes(settings.viz)) settings.viz = "fft";
+if (settings.zoom === "80-3000" || settings.zoom === "60-2500") settings.zoom = "60-2800";
 if (!ZOOM_PRESETS.includes(settings.zoom)) settings.zoom = "20-20000";
 els.vizSelect.value = settings.viz;
 els.zoomSelect.value = settings.zoom;

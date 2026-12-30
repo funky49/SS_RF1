@@ -328,7 +328,7 @@ export function relativeDb(rms) {
   return Math.max(-80, Math.min(120, dbfs + 94));
 }
 
-export const ZOOM_PRESETS = ["20-80", "80-3000", "20-20000", "20-64000"];
+export const ZOOM_PRESETS = ["20-80", "60-2800", "20-20000", "20-64000"];
 
 export function parseZoom(zoom) {
   const [a, b] = String(zoom).split("-").map(Number);

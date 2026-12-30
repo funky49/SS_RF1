@@ -41,13 +41,13 @@ test("t falls back to English for a missing key", () => {
   setLang("en");
 });
 
-test("TOOLS tab label and Toylab grouping", () => {
+test("ETC... tab label and Toylab grouping", () => {
   const html = readFileSync(new URL("../www/index.html", import.meta.url), "utf8");
-  assert.match(html, /data-tab="toys"[^>]*data-i18n="nav.tools"[^>]*>TOOLS</);
-  assert.equal(en["nav.tools"], "TOOLS");
-  assert.equal(fr["nav.tools"], "TOOLS");
-  assert.equal(es["nav.tools"], "TOOLS");
-  assert.equal(tlh["nav.tools"], "TOOLS");
+  assert.match(html, /data-tab="toys"[^>]*data-i18n="nav.tools"[^>]*>ETC\.\.\.</);
+  assert.equal(en["nav.tools"], "ETC...");
+  assert.equal(fr["nav.tools"], "ETC...");
+  assert.equal(es["nav.tools"], "ETC...");
+  assert.equal(tlh["nav.tools"], "ETC...");
   const labels = [...html.matchAll(/class="settings-label"[^>]*data-i18n="(settings\.[^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(labels, ["settings.units", "settings.language", "settings.theme", "settings.build"]);
   const nav = html.slice(html.indexOf('class="toys-nav"'), html.indexOf('class="toy-panels"'));
@@ -58,6 +58,29 @@ test("TOOLS tab label and Toylab grouping", () => {
   const toylab = [...nav.slice(toylabAt).matchAll(/data-tool="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(tools, ["info", "sounds", "flashbang", "room", "rpm", "dose", "pitch"]);
   assert.deepEqual(toylab, ["mosquito", "aircraft", "leak", "bpm", "periodicity"]);
+});
+
+test("zoom presets show local icon labels in every locale", () => {
+  const html = readFileSync(new URL("../www/index.html", import.meta.url), "utf8");
+  assert.match(html, /data-zoom="20-80"/);
+  assert.match(html, /data-zoom="60-2800"/);
+  assert.match(html, /60–2800 Hz/);
+  assert.doesNotMatch(html, /80-3000|80–3000|60-2500|60–2500/);
+  assert.match(html, /href="#zoom-icon-speaker"/);
+  assert.match(html, /href="#zoom-icon-lips"/);
+  assert.match(html, /href="#zoom-icon-ear"/);
+  assert.match(html, /href="#zoom-icon-cat"/);
+  assert.doesNotMatch(html, /https?:\/\/[^"']+\.(svg|png|woff)/);
+  const keys = ["zoom.bass", "zoom.voice", "zoom.hearing", "zoom.cat"];
+  const want = {
+    en: ["Bass", "Human Voice", "Human Hearing", "Cat Hearing"],
+    fr: ["Grave", "Voix humaine", "Audition humaine", "Audition du chat"],
+    es: ["Grave", "Voz humana", "Audición humana", "Audición del gato"],
+    tlh: ["wab bIng", "Human ghogh", "Human Qoy", "vIghro' Qoy"],
+  };
+  for (const [lang, labels] of Object.entries(want)) {
+    keys.forEach((key, i) => assert.equal(catalogs[lang][key], labels[i], `${lang} ${key}`));
+  }
 });
 
 test("index.html data-i18n keys exist in English", () => {
