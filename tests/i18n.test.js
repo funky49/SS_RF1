@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { t } from "../www/js/i18n.js";
+import { resetLangForTests, setLang } from "../www/js/lang.js";
+import en from "../www/js/locales/en.js";
+import fr from "../www/js/locales/fr.js";
+import es from "../www/js/locales/es.js";
+import tlh from "../www/js/locales/tlh.js";
+
+const catalogs = { en, fr, es, tlh };
+
+function placeholders(text) {
+  return [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+}
+
+test("every catalog has the same keys as English", () => {
+  const keys = Object.keys(en).sort();
+  for (const [lang, table] of Object.entries(catalogs)) {
+    assert.deepEqual(Object.keys(table).sort(), keys, lang);
+  }
+});
+
+test("catalog strings are non-empty and keep the same placeholders", () => {
+  for (const key of Object.keys(en)) {
+    const want = placeholders(en[key]);
+    for (const [lang, table] of Object.entries(catalogs)) {
+      assert.equal(typeof table[key], "string", `${lang} ${key}`);
+      assert.ok(table[key].length > 0, `${lang} ${key} empty`);
+      assert.deepEqual(placeholders(table[key]), want, `${lang} ${key} placeholders`);
+    }
+  }
+});
+
+test("t falls back to English for a missing key", () => {
+  resetLangForTests();
+  setLang("fr");
+  assert.equal(t("mic.enable"), fr["mic.enable"]);
+  assert.equal(t("not.a.real.key"), "not.a.real.key");
+  resetLangForTests();
+  setLang("en");
+});
+
+test("index.html data-i18n keys exist in English", () => {
+  const html = readFileSync(new URL("../www/index.html", import.meta.url), "utf8");
+  const keys = new Set();
+  for (const m of html.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)) keys.add(m[1]);
+  for (const m of html.matchAll(/data-i18n-attr="([^"]+)"/g)) {
+    for (const part of m[1].split(",")) {
+      const key = part.split(":")[1]?.trim();
+      if (key) keys.add(key);
+    }
+  }
+  for (const key of keys) {
+    assert.ok(en[key], `missing catalog key ${key}`);
+  }
+});

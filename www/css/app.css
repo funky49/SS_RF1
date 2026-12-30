@@ -812,6 +812,11 @@ label { color: var(--label-on-panel); }
   overflow: hidden;
 }
 
+.settings-row .seg-lang {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
 .seg-btn {
   appearance: none;
   border: 0;

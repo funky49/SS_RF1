@@ -37,6 +37,7 @@ SS_RF1/
     ├── css/styleguide.css     # 1960s / 1970s / 1980s tokens
     ├── css/app.css
     └── js/                    # ES modules (see Key modules)
+        └── locales/           # en / fr / es / tlh UI catalogs
 ```
 
 ## Core data flow
@@ -52,7 +53,7 @@ Mic (getUserMedia)
        ├── DATA   — metrics.js + hum.js → DOM
        ├── GRAPH  — visualizers.js (+ scope when Oscilloscope)
        └── TOYS   — toys.js / detector-ui.js (compute only visible tool; dose can run in bg)
-  → localStorage settings (soundseer.settings.v1, soundseer.units.v1, soundseer.theme.v1, …)
+  → localStorage settings (soundseer.settings.v1, soundseer.units.v1, soundseer.theme.v1, soundseer.lang.v1, …)
 ```
 
 - Suspend processing while the page is hidden; resume on return / next tap.
@@ -75,9 +76,10 @@ Mic (getUserMedia)
 | `detectors.js` / `detector-ui.js` | Mosquito + approaching-aircraft pattern spotters |
 | `units.js` / `units-ui.js` | Metric / American formatting + Settings toggle |
 | `theme.js` / `theme-ui.js` / `theme-colors.js` | 1960s / 1970s / 1980s theme, Settings control, canvas color lookup |
+| `lang.js` / `lang-ui.js` / `i18n.js` / `locales/*.js` | English / French / Spanish / Klingon, Settings control, string catalogs |
 | `storage.js` | `localStorage` load/save for tab/viz/zoom/device |
 
-Tests mirror pure logic: `tests/metrics.test.mjs`, `hum.test.mjs`, `detectors.test.mjs`, `scope.test.js`, `spectrum-res.test.js`, `units.test.js`, `theme.test.js`.
+Tests mirror pure logic: `tests/metrics.test.mjs`, `hum.test.mjs`, `detectors.test.mjs`, `scope.test.js`, `spectrum-res.test.js`, `units.test.js`, `theme.test.js`, `lang.test.js`, `i18n.test.js`.
 
 ## External deps
 

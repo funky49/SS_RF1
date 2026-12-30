@@ -9,7 +9,7 @@ Repo: [funky49/SS_RF1](https://github.com/funky49/SS_RF1) (SpectraSeer refactor)
 - **Top strip** — live mic waveform  
 - **DATA** — dB, RMS, peak (+ hold), pitch/note, ZCR, spectral centroid, **mains hum (50 / 60 Hz)**, loudness with real-world comparisons, mic disclaimer, multi-mic best-input picker; "What do these mean?" shows a definition under every value  
 - **GRAPH** — waveform, oscilloscope, FFT bars, spectrogram, circular/radial, waterfall; zoom presets; frequency band color markers; frequency-axis zoom/pan and band zoom buttons; fullscreen + portrait (View / Zoom / Exit stay on screen in fullscreen; Esc also exits); the part of a view above Nyquist is shaded  
-- **TOYS** — Settings (units: Metric / American; theme: 1960s / 1970s / 1980s), mic/device info, sound toys (sweep, Quindar, bird, noise+HPF), flash-to-bang, room size, RPM, leak/hiss, loudness dose, periodicity, pitch/note, BPM (auto + tap), **mosquito detector**, **approaching-aircraft detector**
+- **TOYS** — Settings (units: Metric / American; theme: 1960s / 1970s / 1980s; language: English / Français / Español / tlhIngan Hol), mic/device info, sound toys (sweep, Quindar, bird, noise+HPF), flash-to-bang, room size, RPM, leak/hiss, loudness dose, periodicity, pitch/note, BPM (auto + tap), **mosquito detector**, **approaching-aircraft detector**
 
 ### DATA values
 
@@ -128,7 +128,7 @@ npx cap open android
 |--------|---------|
 | `npm start` | Zero-dependency static server for `www` on port 4173 (prints local + LAN URLs) |
 | `npm run serve` | Same as `npm start` |
-| `npm test` | Node unit tests (`tests/*.test.js`, `tests/*.test.mjs`; Node 18+): metrics/pitch, hum detector, detectors, scope, spectrum resolution, units, theme |
+| `npm test` | Node unit tests (`tests/*.test.js`, `tests/*.test.mjs`; Node 18+): metrics/pitch, hum detector, detectors, scope, spectrum resolution, units, theme, language |
 | `npm run cap:sync` | Copy web assets into Android project |
 | `npm run cap:open:android` | Open Android Studio |
 
@@ -139,6 +139,10 @@ TOYS → Settings has a Metric / American toggle, saved in `localStorage` (`soun
 ## Theme (1960s / 1970s / 1980s)
 
 TOYS → Settings has a Theme control under Units. The choice is saved in `localStorage` (`soundseer.theme.v1`) and applied as `document.documentElement.dataset.theme`. Missing or invalid values use **1980s**. Tokens live in `www/css/styleguide.css`. Fonts are local system stacks; the app does not load Google Fonts. Frequency-band colors, peak hold, warnings, and danger stay the same in every theme. Canvas traces, grids, and instrument labels follow the active theme.
+
+## Language (English / Français / Español / tlhIngan Hol)
+
+TOYS → Settings has a Language control under Theme. The choice is saved in `localStorage` (`soundseer.lang.v1`) and applied as `document.documentElement.lang`. Missing or invalid values use **English** (`en`). The default does not follow `navigator.language`. Codes: `en`, `fr`, `es`, `tlh`. Klingon uses Latin orthography; DSP tokens such as Hz, dB, FFT, and note names stay readable. Strings live in `www/js/locales/` and are applied by `www/js/i18n.js` with no framework.
 
 Reuse in new tools with `www/js/units.js`: compute in SI, format for display, and re-render on change.
 

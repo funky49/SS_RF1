@@ -1,4 +1,6 @@
 import { loadSettings, saveSettings } from "./storage.js";
+import { t } from "./i18n.js";
+import { onLangChange } from "./lang.js";
 import {
   TIME_DIVS_MS,
   GAINS,
@@ -13,7 +15,8 @@ import {
   formatFrequency,
 } from "./scope.js";
 
-const MODE_LABELS = { auto: "Auto", normal: "Normal", off: "Off" };
+const MODE_KEYS = { auto: "scope.auto", normal: "scope.normal", off: "scope.off" };
+const TRIG_KEYS = { STOP: "scope.stop", "TRIG'D": "scope.trigd", WAIT: "scope.wait", AUTO: "scope.autoTrig", FREE: "scope.free" };
 
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
@@ -52,17 +55,17 @@ export function initScopeUI({ host, vizSelect, stage, canvas }) {
   if (!TRIGGER_MODES.includes(cfg.triggerMode)) cfg.triggerMode = DEFAULT_CONFIG.triggerMode;
   host.scope.setConfig(cfg);
 
-  const timeSel = select(TIME_DIVS_MS.map((t) => [t, `${t} ms`]), cfg.timeDivMs);
+  const timeSel = select(TIME_DIVS_MS.map((ms) => [ms, `${ms} ms`]), cfg.timeDivMs);
   const gainSel = select(GAINS.map((g) => [g, `x${g}`]), cfg.gain);
-  const modeSel = select(TRIGGER_MODES.map((m) => [m, MODE_LABELS[m]]), cfg.triggerMode);
-  const freezeBtn = el("button", { type: "button", class: "btn scope-freeze", "aria-pressed": "false", text: "Freeze" });
+  const modeSel = select(TRIGGER_MODES.map((m) => [m, t(MODE_KEYS[m])]), cfg.triggerMode);
+  const freezeBtn = el("button", { type: "button", class: "btn scope-freeze", "aria-pressed": "false", text: t("scope.freeze") });
 
-  const levelIn = el("input", { type: "range", "aria-label": "Trigger level" });
+  const levelIn = el("input", { type: "range", "aria-label": t("scope.triggerLevel") });
   const levelOut = el("output", { class: "scope-out" });
-  const persistIn = el("input", { type: "range", min: "0", max: "1", step: "0.01", "aria-label": "Phosphor persistence" });
+  const persistIn = el("input", { type: "range", min: "0", max: "1", step: "0.01", "aria-label": t("scope.persistence") });
   persistIn.value = String(cfg.persistence);
   const persistOut = el("output", { class: "scope-out" });
-  const peakIn = el("input", { type: "checkbox", "aria-label": "Peak hold envelope" });
+  const peakIn = el("input", { type: "checkbox", "aria-label": t("scope.peakEnvelope") });
   peakIn.checked = !!cfg.peakHold;
 
   const readF = el("span", { class: "scope-read-val", text: "—" });
@@ -78,20 +81,27 @@ export function initScopeUI({ host, vizSelect, stage, canvas }) {
   const clampNote = el("p", { class: "scope-clamp", hidden: "" });
   const note = el("p", {
     class: "scope-note",
-    text: `${H_DIVS}×${V_DIVS} div. Amplitude is normalized (full scale = ±1) and uncalibrated, not volts. Level and readouts use the same units (u).`,
+    text: t("scope.note", { h: H_DIVS, v: V_DIVS }),
   });
+
+  const timeField = field(t("scope.timeDiv"), timeSel);
+  const gainField = field(t("scope.gain"), gainSel);
+  const triggerField = field(t("scope.trigger"), modeSel);
+  const levelLabel = el("span", { text: t("scope.level") });
+  const persistLabel = el("span", { text: t("scope.persist") });
+  const peakLabel = el("span", { text: t("scope.peakHold") });
 
   const root = el("div", { class: "scope-controls", hidden: "", id: "scope-controls" }, [
     el("div", { class: "scope-row scope-row-main" }, [
-      field("Time/div", timeSel),
-      field("Gain", gainSel),
-      field("Trigger", modeSel),
+      timeField,
+      gainField,
+      triggerField,
       freezeBtn,
     ]),
-    el("label", { class: "scope-slider" }, [el("span", { text: "Level" }), levelIn, levelOut]),
+    el("label", { class: "scope-slider" }, [levelLabel, levelIn, levelOut]),
     el("div", { class: "scope-row scope-row-persist" }, [
-      el("label", { class: "scope-slider" }, [el("span", { text: "Persist" }), persistIn, persistOut]),
-      el("label", { class: "scope-check" }, [peakIn, el("span", { text: "Peak hold" })]),
+      el("label", { class: "scope-slider" }, [persistLabel, persistIn, persistOut]),
+      el("label", { class: "scope-check" }, [peakIn, peakLabel]),
     ]),
     readout,
     clampNote,
@@ -117,7 +127,7 @@ export function initScopeUI({ host, vizSelect, stage, canvas }) {
   }
 
   function syncPersistLabel() {
-    persistOut.textContent = host.scope.config.persistence > 0 ? `${Math.round(host.scope.config.persistence * 100)}%` : "off";
+    persistOut.textContent = host.scope.config.persistence > 0 ? `${Math.round(host.scope.config.persistence * 100)}%` : t("scope.persistOff");
   }
 
   timeSel.addEventListener("change", () => {
@@ -152,18 +162,23 @@ export function initScopeUI({ host, vizSelect, stage, canvas }) {
     const on = !host.scope.frozen;
     host.scope.setFrozen(on);
     freezeBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    freezeBtn.textContent = on ? "Run" : "Freeze";
+    freezeBtn.textContent = on ? t("scope.run") : t("scope.freeze");
   });
 
   host.scope.onUpdate = (s) => {
     readF.textContent = s.hz == null ? "—" : formatFrequency(s.hz);
-    readF.title = s.periodMs == null ? "" : `period ${formatNumber(s.periodMs, 3)} ms`;
+    readF.title = s.periodMs == null ? "" : t("scope.period", { ms: formatNumber(s.periodMs, 3) });
     readV.textContent = `${s.vpp.toFixed(3)} u`;
     readR.textContent = `${s.rms.toFixed(3)} u`;
-    readTrig.textContent = s.trigLabel;
+    readTrig.textContent = t(TRIG_KEYS[s.trigLabel] || "scope.free");
     if (s.clamped) {
       clampNote.hidden = false;
-      clampNote.textContent = `${formatTimeDiv(s.requestedMs)} exceeds the ${s.bufferLength}-sample buffer at ${Math.round(s.sampleRate)} Hz; showing ${formatTimeDiv(s.timeDivMs)} (max).`;
+      clampNote.textContent = t("scope.clamp", {
+        requested: formatTimeDiv(s.requestedMs),
+        n: s.bufferLength,
+        rate: Math.round(s.sampleRate),
+        shown: formatTimeDiv(s.timeDivMs),
+      });
     } else {
       clampNote.hidden = true;
     }
@@ -176,11 +191,31 @@ export function initScopeUI({ host, vizSelect, stage, canvas }) {
     if (!on && host.scope.frozen) {
       host.scope.setFrozen(false);
       freezeBtn.setAttribute("aria-pressed", "false");
-      freezeBtn.textContent = "Freeze";
+      freezeBtn.textContent = t("scope.freeze");
     }
   }
 
+  function relabel() {
+    timeField.querySelector("span").textContent = t("scope.timeDiv");
+    gainField.querySelector("span").textContent = t("scope.gain");
+    triggerField.querySelector("span").textContent = t("scope.trigger");
+    [...modeSel.options].forEach((opt) => {
+      opt.textContent = t(MODE_KEYS[opt.value]);
+    });
+    freezeBtn.textContent = host.scope.frozen ? t("scope.run") : t("scope.freeze");
+    levelIn.setAttribute("aria-label", t("scope.triggerLevel"));
+    persistIn.setAttribute("aria-label", t("scope.persistence"));
+    peakIn.setAttribute("aria-label", t("scope.peakEnvelope"));
+    levelLabel.textContent = t("scope.level");
+    persistLabel.textContent = t("scope.persist");
+    peakLabel.textContent = t("scope.peakHold");
+    note.textContent = t("scope.note", { h: H_DIVS, v: V_DIVS });
+    syncPersistLabel();
+    if (host.scope.status) host.scope.onUpdate?.(host.scope.status);
+  }
+
   vizSelect.addEventListener("change", applyMode);
+  onLangChange(relabel);
   syncLevelRange();
   syncPersistLabel();
   applyMode();

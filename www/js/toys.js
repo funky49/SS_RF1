@@ -21,6 +21,8 @@ import {
   getSystem,
 } from "./units.js";
 import { getThemeColors } from "./theme-colors.js";
+import { t } from "./i18n.js";
+import { onLangChange } from "./lang.js";
 
 function speedOfSound(tempC) {
   return 331.3 + 0.606 * tempC;
@@ -50,8 +52,11 @@ export class ToysController {
     this.fbTempC = 20;
     this.lastFlashBang = null;
     this.lastRoom = null;
+    this.fbStatus = null;
+    this.roomStatus = null;
     this._bind();
     this._bindUnits();
+    onLangChange(() => this.onLangChange());
   }
 
   _bindUnits() {
@@ -88,24 +93,28 @@ export class ToysController {
     document.getElementById("fb-flash")?.addEventListener("click", () => {
       this.flashAt = performance.now();
       this.lastFlashBang = null;
-      document.getElementById("fb-result").textContent = "Flash marked — waiting for bang…";
+      this.fbStatus = "flash.waiting";
+      document.getElementById("fb-result").textContent = t("flash.waiting");
     });
 
     document.getElementById("fb-bang")?.addEventListener("click", () => this.resolveFlashBang());
     document.getElementById("fb-arm")?.addEventListener("click", () => {
       this.flashArmed = true;
-      document.getElementById("fb-result").textContent = "Auto-thunder armed (after Flash).";
+      this.fbStatus = "flash.armed";
+      document.getElementById("fb-result").textContent = t("flash.armed");
     });
 
     document.getElementById("room-arm")?.addEventListener("click", () => {
       this.roomArmed = true;
       this.roomClapAt = 0;
       this.lastRoom = null;
-      document.getElementById("room-result").textContent = "Armed — clap now.";
+      this.roomStatus = "room.armed";
+      document.getElementById("room-result").textContent = t("room.armed");
     });
     document.getElementById("room-reset")?.addEventListener("click", () => {
       this.roomArmed = false;
       this.lastRoom = null;
+      this.roomStatus = null;
       document.getElementById("room-result").textContent = "—";
     });
 
@@ -148,7 +157,8 @@ export class ToysController {
 
   resolveFlashBang(now = performance.now()) {
     if (!this.flashAt) {
-      document.getElementById("fb-result").textContent = "Tap Flash first.";
+      this.fbStatus = "flash.needFlash";
+      document.getElementById("fb-result").textContent = t("flash.needFlash");
       return;
     }
     const dt = (now - this.flashAt) / 1000;
@@ -158,6 +168,7 @@ export class ToysController {
     }
     const c = speedOfSound(this.fbTempC);
     this.lastFlashBang = { dt, meters: c * dt, c, tempC: this.fbTempC };
+    this.fbStatus = null;
     this._renderFlashBang();
     this.flashArmed = false;
   }
@@ -166,16 +177,19 @@ export class ToysController {
     const el = document.getElementById("fb-result");
     const r = this.lastFlashBang;
     if (!el || !r) return;
-    el.textContent =
-      `${r.dt.toFixed(2)} s · ${formatDistance(r.meters)} ` +
-      `(c≈${formatSpeed(r.c)} @ ${formatTemperature(r.tempC, { digits: 0 })})`;
+    el.textContent = t("flash.result", {
+      dt: r.dt.toFixed(2),
+      dist: formatDistance(r.meters),
+      speed: formatSpeed(r.c),
+      temp: formatTemperature(r.tempC, { digits: 0 }),
+    });
   }
 
   _renderRoom() {
     const el = document.getElementById("room-result");
     const r = this.lastRoom;
     if (!el || !r) return;
-    el.textContent = `Echo Δt ${(r.dt * 1000).toFixed(1)} ms · ≈ ${formatLength(r.dist)} to reflective surface`;
+    el.textContent = t("room.result", { ms: (r.dt * 1000).toFixed(1), dist: formatLength(r.dist) });
   }
 
   updateDeviceInfo() {
@@ -184,17 +198,17 @@ export class ToysController {
     const info = this.engine.trackSettings();
     const rows = info
       ? [
-          ["Label", info.label],
-          ["Device ID", info.deviceId || "—"],
-          ["Sample rate", `${info.sampleRate} Hz`],
-          ["Channels", String(info.channelCount ?? "—")],
-          ["State", info.readyState],
-          ["AGC", String(info.autoGainControl)],
-          ["Echo cancel", String(info.echoCancellation)],
-          ["Noise suppress", String(info.noiseSuppression)],
-          ["UA", navigator.userAgent.slice(0, 80) + "…"],
+          [t("info.label"), info.label],
+          [t("info.deviceId"), info.deviceId || "—"],
+          [t("info.sampleRate"), `${info.sampleRate} Hz`],
+          [t("info.channels"), String(info.channelCount ?? "—")],
+          [t("info.state"), info.readyState],
+          [t("info.agc"), String(info.autoGainControl)],
+          [t("info.echo"), String(info.echoCancellation)],
+          [t("info.ns"), String(info.noiseSuppression)],
+          [t("info.ua"), navigator.userAgent.slice(0, 80) + "…"],
         ]
-      : [["Mic", "not active"]];
+      : [[t("info.mic"), t("info.inactive")]];
     dl.innerHTML = rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join("");
   }
 
@@ -223,8 +237,12 @@ export class ToysController {
     // Dose keeps accumulating while running, whichever tab is showing
     const dose = this.dose.feed(db, now);
     if ((this.dose.running || this.dose.samples) && this.isToolVisible("dose")) {
-      document.getElementById("dose-result").textContent =
-        `${db.toFixed(0)} dB · ${dose.hours.toFixed(2)} h · dose≈${dose.dosePct.toFixed(1)}% · ${dose.advice}`;
+      document.getElementById("dose-result").textContent = t("dose.result", {
+        db: db.toFixed(0),
+        hours: dose.hours.toFixed(2),
+        pct: dose.dosePct.toFixed(1),
+        advice: t(dose.adviceKey),
+      });
     }
 
     const pitchTool = ["rpm", "periodicity", "pitch"].find((t) => this.isToolVisible(t));
@@ -233,8 +251,12 @@ export class ToysController {
       if (pitchTool === "rpm") this._renderRpm(pitch);
       if (pitchTool === "periodicity") {
         document.getElementById("period-result").textContent = pitch.hz
-          ? `${pitch.hz.toFixed(2)} Hz · period ${(1000 / pitch.hz).toFixed(2)} ms · clarity ${(pitch.confidence * 100).toFixed(0)}%`
-          : "No clear period";
+          ? t("period.result", {
+              hz: pitch.hz.toFixed(2),
+              ms: (1000 / pitch.hz).toFixed(2),
+              pct: (pitch.confidence * 100).toFixed(0),
+            })
+          : t("period.none");
       }
       if (pitchTool === "pitch") {
         const note = hzToNote(pitch.hz);
@@ -255,8 +277,10 @@ export class ToysController {
       }
       const ratio = total > 0 ? hiss / total : 0;
       const hold = this.leakHold.update(ratio);
-      document.getElementById("leak-result").textContent =
-        `HF ratio ${(ratio * 100).toFixed(1)}% · peak hold ${(hold * 100).toFixed(1)}%`;
+      document.getElementById("leak-result").textContent = t("leak.result", {
+        ratio: (ratio * 100).toFixed(1),
+        hold: (hold * 100).toFixed(1),
+      });
       this._drawLeak(ratio, hold);
     }
 
@@ -277,22 +301,26 @@ export class ToysController {
     if (!this.roomClapAt) {
       if (peak < CLAP_PEAK) return;
       this.roomClapAt = now;
-      el.textContent = "Clap heard — listening for echo…";
+      this.roomStatus = "room.heard";
+      el.textContent = t("room.heard");
     }
     if (peak >= CLAP_PEAK && p <= x.length * 0.25) {
       const echo = findEcho(x, sampleRate);
       this.roomArmed = false;
       this.roomClapAt = 0;
       if (!echo) {
-        el.textContent = "No clear echo detected — try a sharper clap, nearer a wall, in a quieter room.";
+        this.roomStatus = "room.noEcho";
+        el.textContent = t("room.noEcho");
         return;
       }
       this.lastRoom = { dt: echo.delaySec, dist: (speedOfSound(this.fbTempC) * echo.delaySec) / 2 };
+      this.roomStatus = null;
       this._renderRoom();
     } else if (now - this.roomClapAt > CLAP_TIMEOUT_MS) {
       this.roomArmed = false;
       this.roomClapAt = 0;
-      el.textContent = "No clear echo detected — try a sharper clap, nearer a wall, in a quieter room.";
+      this.roomStatus = "room.noEcho";
+      el.textContent = t("room.noEcho");
     }
   }
 
@@ -302,16 +330,16 @@ export class ToysController {
     const poles = Number.isFinite(raw) && raw >= 1 ? raw : 2;
     const el = document.getElementById("rpm-result");
     if (!pitch.hz) {
-      el.textContent = "No steady hum";
+      el.textContent = t("rpm.none");
       return;
     }
     const rpm = (pitch.hz * 60) / (poles / 2);
-    el.textContent = `${pitch.hz.toFixed(1)} Hz · ≈ ${rpm.toFixed(0)} RPM (poles=${poles})`;
+    el.textContent = t("rpm.result", { hz: pitch.hz.toFixed(1), rpm: rpm.toFixed(0), poles });
   }
 
   _renderBpm(auto, tap) {
     const el = document.getElementById("bpm-result");
-    if (el) el.textContent = `Auto: ${auto || "—"} · Tap: ${tap || "—"}`;
+    if (el) el.textContent = t("bpm.result", { auto: auto || "—", tap: tap || "—" });
   }
 
   _drawLeak(ratio, hold) {
@@ -354,5 +382,21 @@ export class ToysController {
     ctx.font = `12px ${colors.fontMono}`;
     ctx.fillText("-50¢", 6, h - 8);
     ctx.fillText("+50¢", w - 40, h - 8);
+  }
+
+  onLangChange() {
+    this.updateDeviceInfo();
+    this.detectors?.onLangChange();
+    if (this.lastFlashBang) this._renderFlashBang();
+    else if (this.fbStatus) {
+      const el = document.getElementById("fb-result");
+      if (el) el.textContent = t(this.fbStatus);
+    }
+    if (this.lastRoom) this._renderRoom();
+    else if (this.roomStatus) {
+      const el = document.getElementById("room-result");
+      if (el) el.textContent = t(this.roomStatus);
+    }
+    this._renderBpm(this.bpm.autoBpm(), this.bpm.tapBpm());
   }
 }
