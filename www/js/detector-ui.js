@@ -9,6 +9,7 @@ import {
   bandLevelDb,
   median,
 } from "./detectors.js";
+import { getThemeColors } from "./theme-colors.js";
 
 const ANALYSIS_MS = 100;
 const $ = (id) => document.getElementById(id);
@@ -198,9 +199,10 @@ export class DetectorsUI {
     for (let i = lo; i <= hi; i++) vals.push(Number.isFinite(frame.freqFloat[i]) ? frame.freqFloat[i] : -140);
     const floor = median(vals);
     const top = Math.max(floor + 40, Math.max(...vals) + 3);
-    ctx.fillStyle = "#1a2922";
+    const colors = getThemeColors();
+    ctx.fillStyle = colors.window;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = "#2a4036";
+    ctx.strokeStyle = colors.muted;
     ctx.lineWidth = 1;
     for (const hz of [400, 500, 600, 700, 800]) {
       const x = ((hz - MOSQUITO_BAND.min) / (MOSQUITO_BAND.max - MOSQUITO_BAND.min)) * w;
@@ -215,9 +217,9 @@ export class DetectorsUI {
     vals.forEach((v, i) => ctx.lineTo((i / (vals.length - 1)) * w, yOf(v)));
     ctx.lineTo(w, h);
     ctx.closePath();
-    ctx.fillStyle = "rgba(62, 207, 142, 0.35)";
+    ctx.fillStyle = `rgba(${colors.traceRgb.join(", ")}, 0.35)`;
     ctx.fill();
-    ctx.strokeStyle = "#3ecf8e";
+    ctx.strokeStyle = colors.trace;
     ctx.beginPath();
     vals.forEach((v, i) => {
       const x = (i / (vals.length - 1)) * w;
@@ -227,19 +229,19 @@ export class DetectorsUI {
     ctx.stroke();
 
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = "#8aa396";
+    ctx.strokeStyle = colors.muted;
     ctx.beginPath();
     ctx.moveTo(0, yOf(floor));
     ctx.lineTo(w, yOf(floor));
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = "#8aa396";
-    ctx.font = "11px IBM Plex Mono, monospace";
+    ctx.fillStyle = colors.muted;
+    ctx.font = `11px ${colors.fontMono}`;
     ctx.fillText("noise floor", 6, yOf(floor) - 4);
 
     if (r.candidateHz >= MOSQUITO_BAND.min && r.candidateHz <= MOSQUITO_BAND.max && r.stability >= 0.5) {
       const x = ((r.candidateHz - MOSQUITO_BAND.min) / (MOSQUITO_BAND.max - MOSQUITO_BAND.min)) * w;
-      ctx.strokeStyle = r.level === "likely" ? "#e26d5a" : "#e8a54b";
+      ctx.strokeStyle = r.level === "likely" ? colors.danger : colors.warn;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -303,7 +305,8 @@ export class DetectorsUI {
     const ctx = canvas.getContext("2d");
     const w = canvas.width;
     const h = canvas.height;
-    ctx.fillStyle = "#1a2922";
+    const colors = getThemeColors();
+    ctx.fillStyle = colors.window;
     ctx.fillRect(0, 0, w, h);
     const span = 20;
     const pts = this.aircraft.levelSeries().filter((p) => nowSec - p.t <= span);
@@ -319,7 +322,7 @@ export class DetectorsUI {
     const y = (db) => h - 8 - ((db - lo) / (hi - lo)) * (h - 16);
 
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = "#8aa396";
+    ctx.strokeStyle = colors.muted;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, y(r.floorDb));
@@ -332,15 +335,15 @@ export class DetectorsUI {
     pts.forEach((p) => ctx.lineTo(x(p.t), y(p.db)));
     ctx.lineTo(x(pts[pts.length - 1].t), h);
     ctx.closePath();
-    ctx.fillStyle = "rgba(62, 207, 142, 0.25)";
+    ctx.fillStyle = `rgba(${colors.traceRgb.join(", ")}, 0.25)`;
     ctx.fill();
     ctx.beginPath();
     pts.forEach((p, i) => (i ? ctx.lineTo(x(p.t), y(p.db)) : ctx.moveTo(x(p.t), y(p.db))));
-    ctx.strokeStyle = "#3ecf8e";
+    ctx.strokeStyle = colors.trace;
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.fillStyle = "#8aa396";
-    ctx.font = "11px IBM Plex Mono, monospace";
+    ctx.fillStyle = colors.muted;
+    ctx.font = `11px ${colors.fontMono}`;
     ctx.fillText(`${hi.toFixed(0)} dB`, 6, 12);
     ctx.fillText(`${lo.toFixed(0)} dB`, 6, h - 4);
   }

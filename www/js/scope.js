@@ -4,6 +4,8 @@
  * OscilloscopeView does the canvas drawing.
  */
 
+import { getThemeColors } from "./theme-colors.js";
+
 export const TIME_DIVS_MS = [0.2, 0.5, 1, 2, 5, 10];
 export const GAINS = [1, 2, 4, 8, 16];
 export const TRIGGER_MODES = ["auto", "normal", "off"];
@@ -203,8 +205,6 @@ export function formatFrequency(hz) {
   return hz >= 1000 ? `${(hz / 1000).toFixed(3)} kHz` : `${hz.toFixed(hz < 100 ? 2 : 1)} Hz`;
 }
 
-const GREEN = "62, 207, 142";
-const CORE = "176, 255, 214";
 const AMBER = "232, 165, 75";
 const PEAK_COLS = 400;
 const PEAK_TAU_MS = 5000;
@@ -374,6 +374,7 @@ export class OscilloscopeView {
     const dy = h / V_DIVS;
     ctx.save();
     ctx.lineWidth = 1;
+    const GREEN = getThemeColors().traceCsv;
     ctx.strokeStyle = `rgba(${GREEN}, 0.16)`;
     ctx.beginPath();
     for (let i = 1; i < H_DIVS; i++) {
@@ -462,6 +463,9 @@ export class OscilloscopeView {
     bctx.lineJoin = "round";
     bctx.lineCap = "round";
     const k = persistent ? 0.8 : 1;
+    const colors = getThemeColors();
+    const GREEN = colors.traceCsv;
+    const CORE = colors.coreCsv;
     this.tracePath(bctx, pts, sparse);
     bctx.strokeStyle = `rgba(${GREEN}, ${0.16 * k})`;
     bctx.lineWidth = 7 * dpr;
@@ -561,22 +565,23 @@ export class OscilloscopeView {
     const fs = 11 * dpr;
     const pad = 6 * dpr;
     ctx.save();
-    ctx.font = `${fs}px "IBM Plex Mono", monospace`;
+    const colors = getThemeColors();
+    ctx.font = `${fs}px ${colors.fontMono}`;
     ctx.textBaseline = "alphabetic";
     const halo = (text, x, y, color, align = "left") => {
       ctx.textAlign = align;
       ctx.lineWidth = 3 * dpr;
-      ctx.strokeStyle = "rgba(14,22,19,0.9)";
+      ctx.strokeStyle = `rgba(${colors.windowRgb.join(", ")}, 0.9)`;
       ctx.strokeText(text, x, y);
       ctx.fillStyle = color;
       ctx.fillText(text, x, y);
     };
-    const dim = "rgba(184, 207, 194, 0.95)";
+    const dim = colors.label;
     halo(`${formatTimeDiv(tdv.timeDivMs)}${tdv.clamped ? " (max)" : ""}`, pad, h - pad, tdv.clamped ? `rgb(${AMBER})` : dim);
     halo(`${formatUnitsPerDiv(unitsPerDiv(cfg.gain))} · x${cfg.gain}`, pad, fs + pad, dim);
-    const trigColor = trigLabel === "TRIG'D" ? `rgb(${GREEN})` : trigLabel === "WAIT" ? `rgb(${AMBER})` : dim;
+    const trigColor = trigLabel === "TRIG'D" ? colors.trace : trigLabel === "WAIT" ? `rgb(${AMBER})` : dim;
     halo(trigLabel, w - pad - 10 * dpr, fs + pad, trigColor, "right");
-    halo("uncalibrated", w - pad, h - pad, "rgba(138,163,150,0.9)", "right");
+    halo("uncalibrated", w - pad, h - pad, colors.muted, "right");
     if (tdv.clamped) {
       halo(`${formatTimeDiv(tdv.requestedMs)}: buffer too short, clamped`, w / 2, h - pad - fs * 1.3, `rgb(${AMBER})`, "center");
     }

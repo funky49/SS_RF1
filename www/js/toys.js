@@ -20,6 +20,7 @@ import {
   onUnitsChange,
   getSystem,
 } from "./units.js";
+import { getThemeColors } from "./theme-colors.js";
 
 function speedOfSound(tempC) {
   return 331.3 + 0.606 * tempC;
@@ -319,11 +320,12 @@ export class ToysController {
     const ctx = canvas.getContext("2d");
     const w = canvas.width;
     const h = canvas.height;
-    ctx.fillStyle = "#121c18";
+    const colors = getThemeColors();
+    ctx.fillStyle = colors.window;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "#3ecf8e";
+    ctx.fillStyle = colors.trace;
     ctx.fillRect(0, h * 0.3, ratio * w, h * 0.4);
-    ctx.fillStyle = "#e26d5a";
+    ctx.fillStyle = colors.danger;
     ctx.fillRect(hold * w - 2, 8, 2, h - 16);
   }
 
@@ -333,22 +335,23 @@ export class ToysController {
     const ctx = canvas.getContext("2d");
     const w = canvas.width;
     const h = canvas.height;
-    ctx.fillStyle = "#121c18";
+    const colors = getThemeColors();
+    ctx.fillStyle = colors.window;
     ctx.fillRect(0, 0, w, h);
     // cents meter -50..+50
     const cents = note.cents || 0;
     const x = ((cents + 50) / 100) * w;
-    ctx.strokeStyle = "#2a4036";
+    ctx.strokeStyle = colors.muted;
     ctx.beginPath();
     ctx.moveTo(w / 2, 0);
     ctx.lineTo(w / 2, h);
     ctx.stroke();
-    ctx.fillStyle = "#3ecf8e";
+    ctx.fillStyle = colors.trace;
     ctx.beginPath();
     ctx.arc(x, h / 2, 10, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#8aa396";
-    ctx.font = "12px IBM Plex Mono, monospace";
+    ctx.fillStyle = colors.muted;
+    ctx.font = `12px ${colors.fontMono}`;
     ctx.fillText("-50¢", 6, h - 8);
     ctx.fillText("+50¢", w - 40, h - 8);
   }

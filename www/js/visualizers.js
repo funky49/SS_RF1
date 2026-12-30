@@ -1,6 +1,15 @@
 import { BANDS, parseZoom } from "./metrics.js";
 import { OscilloscopeView } from "./scope.js";
 import { chooseFftSize, resampleSpectrum, findSpectrumPeaks } from "./spectrum-res.js";
+import { getThemeColors } from "./theme-colors.js";
+
+function monoFont(px) {
+  return `${px}px ${getThemeColors().fontMono}`;
+}
+
+function rgba(rgb, alpha) {
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`;
+}
 
 /** CSS pixels per bin from which FFT bars become a smooth curve with peak labels. */
 const SMOOTH_PX_PER_BIN = 2;
@@ -21,7 +30,6 @@ function resizeCanvas(canvas) {
 export const FREQ_LIMIT_MIN = 20;
 const MIN_SPAN_HZ = 10;
 const ANIM_MS = 320;
-const BG = [14, 22, 19];
 
 function freqToX(hz, minHz, maxHz, width) {
   const t = (hz - minHz) / (maxHz - minHz);
@@ -63,7 +71,7 @@ export function drawBandMarkers(ctx, width, height, minHz, maxHz, vertical = fal
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const len = vertical ? height : width;
   ctx.save();
-  ctx.font = `${10 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.font = monoFont(10 * dpr);
   ctx.textBaseline = "top";
   for (const band of BANDS) {
     if (band.max < minHz || band.min > maxHz) continue;
@@ -109,19 +117,20 @@ export function drawFreqAxis(ctx, width, height, minHz, maxHz, vertical = false)
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const len = vertical ? height : width;
   const step = niceStep((maxHz - minHz) / Math.max(3, Math.floor(len / (vertical ? 60 : 90) / dpr)));
+  const colors = getThemeColors();
   ctx.save();
-  ctx.font = `${10 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.font = monoFont(10 * dpr);
   ctx.lineWidth = 3 * dpr;
-  ctx.strokeStyle = "rgba(14,22,19,0.85)";
-  ctx.fillStyle = "#b8cfc2";
+  ctx.strokeStyle = rgba(colors.windowRgb, 0.85);
+  ctx.fillStyle = colors.label;
   for (let hz = Math.ceil(minHz / step) * step; hz <= maxHz; hz += step) {
     const p = freqToX(hz, minHz, maxHz, len);
     const label = formatHz(Math.round(hz * 1000) / 1000);
     ctx.globalAlpha = 0.25;
-    ctx.fillStyle = "#8aa396";
+    ctx.fillStyle = colors.muted;
     ctx.fillRect(vertical ? 0 : p, vertical ? height - p : height - 5 * dpr, vertical ? 5 * dpr : 1, vertical ? 1 : 5 * dpr);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = "#b8cfc2";
+    ctx.fillStyle = colors.label;
     const tw = ctx.measureText(label).width;
     if (vertical) {
       const y = clamp(height - p, 6 * dpr, height - 3 * dpr);
@@ -142,9 +151,9 @@ function drawRangeReadout(ctx, width, minHz, maxHz) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const label = `${formatHz(minHz)}–${formatHz(maxHz)} Hz`;
   ctx.save();
-  ctx.font = `${10 * dpr}px "IBM Plex Mono", monospace`;
+  ctx.font = monoFont(10 * dpr);
   ctx.textBaseline = "bottom";
-  ctx.fillStyle = "#8aa396";
+  ctx.fillStyle = getThemeColors().muted;
   ctx.fillText(label, 6 * dpr, 28 * dpr);
   ctx.restore();
 }
@@ -155,12 +164,13 @@ function drawNyquist(ctx, width, height, minHz, maxHz, nyquist, vertical = false
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const len = vertical ? height : width;
   const p = freqToX(Math.max(minHz, nyquist), minHz, maxHz, len);
+  const colors = getThemeColors();
   ctx.save();
-  ctx.fillStyle = "rgba(11, 18, 16, 0.75)";
+  ctx.fillStyle = rgba(colors.windowRgb, 0.75);
   if (vertical) ctx.fillRect(0, 0, width, height - p);
   else ctx.fillRect(p, 0, width - p, height);
-  ctx.font = `${10 * dpr}px "IBM Plex Mono", monospace`;
-  ctx.fillStyle = "#8aa396";
+  ctx.font = monoFont(10 * dpr);
+  ctx.fillStyle = colors.muted;
   const label = `above Nyquist (${formatHz(nyquist)} Hz): no data`;
   if (vertical) {
     ctx.textBaseline = "bottom";
@@ -188,7 +198,7 @@ export function renderBandButtons(el, onPick) {
     btn.addEventListener("click", () => onPick(key));
     el.appendChild(btn);
   };
-  make(ALL_BAND_KEY, "All", "", "#8aa396");
+  make(ALL_BAND_KEY, "All", "", getThemeColors().muted);
   for (const b of BANDS) {
     make(b.name, b.name, `${formatHz(b.min)}–${formatHz(b.max)}`, b.color);
   }
@@ -351,13 +361,14 @@ export class VisualizerHost {
     const ctx = this.canvas.getContext("2d");
     const { w, h } = resizeCanvas(this.canvas);
     const { minHz, maxHz } = this.getView();
+    const colors = getThemeColors();
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#0e1613";
+    ctx.fillStyle = colors.window;
     ctx.fillRect(0, 0, w, h);
 
     if (!frame) {
-      ctx.fillStyle = "#8aa396";
-      ctx.font = `${12 * (window.devicePixelRatio || 1)}px "IBM Plex Mono", monospace`;
+      ctx.fillStyle = colors.muted;
+      ctx.font = monoFont(12 * (window.devicePixelRatio || 1));
       ctx.fillText("Enable mic to visualize", 16, h / 2);
       return;
     }
@@ -410,7 +421,7 @@ export class VisualizerHost {
 
   drawWaveform(ctx, w, h, frame) {
     const data = frame.time;
-    ctx.strokeStyle = "#3ecf8e";
+    ctx.strokeStyle = getThemeColors().trace;
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let i = 0; i < data.length; i++) {
@@ -427,7 +438,7 @@ export class VisualizerHost {
       peak = Math.max(peak, Math.abs(data[i] - 128) / 128);
     }
     const yPeak = h / 2 - peak * h * 0.42;
-    ctx.strokeStyle = "#e26d5a";
+    ctx.strokeStyle = getThemeColors().peak;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
     ctx.moveTo(0, yPeak);
@@ -468,9 +479,9 @@ export class VisualizerHost {
         const bw = Math.max(1, x1 - x0 - (x1 - x0 > 3 ? 1 : 0));
         const bh = (freq[i] / 255) * (h - 8);
         const ph = this.peakBins[i] * (h - 8);
-        ctx.fillStyle = "#3ecf8e";
+        ctx.fillStyle = getThemeColors().trace;
         ctx.fillRect(x0, h - bh, bw, bh);
-        ctx.fillStyle = "#e8a54b";
+        ctx.fillStyle = getThemeColors().peakFft;
         ctx.fillRect(x0, h - ph - 2, bw, 2);
       }
     }
@@ -492,23 +503,24 @@ export class VisualizerHost {
     for (let i = 0; i < cols; i++) ctx.lineTo(xOf(i), yOf(this.curve[i]));
     ctx.lineTo(w, h);
     ctx.closePath();
-    ctx.fillStyle = "rgba(62, 207, 142, 0.35)";
+    const colors = getThemeColors();
+    ctx.fillStyle = rgba(colors.traceRgb, 0.35);
     ctx.fill();
     ctx.beginPath();
     for (let i = 0; i < cols; i++) ctx[i ? "lineTo" : "moveTo"](xOf(i), yOf(this.curve[i]));
-    ctx.strokeStyle = "#3ecf8e";
+    ctx.strokeStyle = colors.trace;
     ctx.lineWidth = 2 * dpr;
     ctx.lineJoin = "round";
     ctx.stroke();
     ctx.beginPath();
     for (let i = 0; i < cols; i++) ctx[i ? "lineTo" : "moveTo"](xOf(i), yOf(this.peakCurve[i] * 255) - 1);
-    ctx.strokeStyle = "#e8a54b";
+    ctx.strokeStyle = colors.peakFft;
     ctx.lineWidth = 1.5 * dpr;
     ctx.stroke();
 
     const peaks = frame.freqFloat ? findSpectrumPeaks(frame.freqFloat, binHz, minHz, maxHz) : [];
     this.lastPeaks = peaks;
-    ctx.font = `${11 * dpr}px "IBM Plex Mono", monospace`;
+    ctx.font = monoFont(11 * dpr);
     ctx.textBaseline = "bottom";
     let prevRight = -Infinity;
     let prevY = Infinity;
@@ -520,7 +532,7 @@ export class VisualizerHost {
       const lx = clamp(x - tw / 2, 2 * dpr, w - tw - 2 * dpr);
       let ly = Math.max(30 * dpr, yCurve - 8 * dpr);
       if (lx < prevRight + 4 * dpr) ly = Math.min(ly, prevY - 14 * dpr);
-      ctx.fillStyle = "#f2f7f4";
+      ctx.fillStyle = colors.label;
       ctx.beginPath();
       ctx.moveTo(x, yCurve - 2 * dpr);
       ctx.lineTo(x - 4 * dpr, yCurve - 8 * dpr);
@@ -528,7 +540,7 @@ export class VisualizerHost {
       ctx.closePath();
       ctx.fill();
       ctx.lineWidth = 3 * dpr;
-      ctx.strokeStyle = "rgba(14,22,19,0.9)";
+      ctx.strokeStyle = rgba(colors.windowRgb, 0.9);
       ctx.strokeText(label, lx, ly - 2 * dpr);
       ctx.fillText(label, lx, ly - 2 * dpr);
       prevRight = lx + tw;
@@ -553,9 +565,10 @@ export class VisualizerHost {
       }
       const idx = (y * w + x) * 4;
       if (!col) {
-        img.data[idx] = BG[0];
-        img.data[idx + 1] = BG[1];
-        img.data[idx + 2] = BG[2];
+        const bg = getThemeColors().windowRgb;
+        img.data[idx] = bg[0];
+        img.data[idx + 1] = bg[1];
+        img.data[idx + 2] = bg[2];
       } else {
         img.data[idx] = Math.floor(mag * 40 + mag * mag * 200);
         img.data[idx + 1] = Math.floor(mag * 180);
@@ -653,7 +666,8 @@ export class VisualizerHost {
     const cy = h / 2;
     const radius = Math.min(w, h) * 0.28;
 
-    ctx.strokeStyle = "#2a4036";
+    const colors = getThemeColors();
+    ctx.strokeStyle = colors.muted;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.stroke();
@@ -669,22 +683,33 @@ export class VisualizerHost {
       else ctx.lineTo(x, y);
     }
     ctx.closePath();
-    ctx.strokeStyle = "#3ecf8e";
+    ctx.strokeStyle = colors.trace;
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.fillStyle = "rgba(62, 207, 142, 0.12)";
+    ctx.fillStyle = rgba(colors.traceRgb, 0.12);
     ctx.fill();
+  }
+
+  /** Drop cached spectrogram/waterfall pixels so the new instrument background is used. */
+  onThemeChanged() {
+    this.spectrogram = null;
+    this.specHist = [];
+    this.specKey = "";
+    this.waterfallRows = [];
+    this.waterfallKey = "";
+    this.scope.clearPending = true;
   }
 }
 
 export function drawStripWave(canvas, timeData) {
   const ctx = canvas.getContext("2d");
   const { w, h } = resizeCanvas(canvas);
+  const colors = getThemeColors();
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = "rgba(14, 22, 19, 0.9)";
+  ctx.fillStyle = colors.window;
   ctx.fillRect(0, 0, w, h);
   if (!timeData) return;
-  ctx.strokeStyle = "#3ecf8e";
+  ctx.strokeStyle = colors.trace;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   const step = Math.max(1, Math.floor(timeData.length / w));
