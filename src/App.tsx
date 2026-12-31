@@ -4,7 +4,7 @@ import { TopBar, type MicUiState } from "./components/TopBar";
 import { Splash } from "./components/Splash";
 import { TabBar } from "./components/TabBar";
 import type { MicOption } from "./components/MicPicker";
-import { DEFAULT_TAB, SPLASH_MS, TABS } from "./config";
+import { DEFAULT_TAB, INFO_REFRESH_MS, SPLASH_MS, TABS } from "./config";
 import { DataPage } from "./pages/DataPage";
 import { EtcPage } from "./pages/EtcPage";
 import { GraphPage } from "./pages/GraphPage";
@@ -12,7 +12,7 @@ import { micUnavailableReason } from "./utils/audioEngine";
 import { hydrateShell } from "./utils/boot";
 import { clearData, micErrorText, renderHum, updateData, updateHum } from "./utils/dataReadouts";
 import { t } from "./utils/i18n";
-import { engine, humTracker, resetHolds, resetLiveState, viz } from "./utils/runtime";
+import { engine, humTracker, resetHolds, resetLiveState, toys, viz } from "./utils/runtime";
 import { drawStripWave } from "./utils/stripWave";
 import { loadSettings, saveSettings } from "./utils/storage";
 import { useLang, useT } from "./utils/useI18n";
@@ -56,6 +56,7 @@ export default function App() {
   const [devices, setDevices] = useState<MicOption[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const lastHumAt = useRef(0);
+  const lastInfoAt = useRef(0);
   const dataWasLive = useRef(false);
 
   const path = location.pathname.replace(/^\//, "");
@@ -99,6 +100,7 @@ export default function App() {
         setMicState("off");
         setMicError(t("mic.stopped"));
         clearData();
+        toys.updateDeviceInfo();
       });
     };
     return () => {
@@ -139,6 +141,11 @@ export default function App() {
       if (graphPanel && !graphPanel.hidden) {
         viz.draw(frame ? engine.pullSpectrum(frame, viz.desiredFftSize(frame.sampleRate)) : null);
       }
+      toys.tick(frame);
+      if (frame && performance.now() - lastInfoAt.current > INFO_REFRESH_MS && toys.isToolVisible("info")) {
+        toys.updateDeviceInfo();
+        lastInfoAt.current = performance.now();
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -149,6 +156,7 @@ export default function App() {
     (window as Window & { SoundSeer?: unknown }).SoundSeer = {
       engine,
       viz,
+      toys,
       settings: () => loadSettings(),
     };
   }, []);
@@ -162,6 +170,7 @@ export default function App() {
       setMicError("");
       resetLiveState();
       lastHumAt.current = 0;
+      toys.updateDeviceInfo();
     } catch (err) {
       if (!micUnavailableReason()) {
         const name = err && typeof err === "object" && "name" in err ? String((err as { name?: string }).name || "") : "";
@@ -179,6 +188,7 @@ export default function App() {
       await engine.stop();
       setMicState("off");
       clearData();
+      toys.updateDeviceInfo();
       return;
     }
     await enableMic();
@@ -249,7 +259,7 @@ export default function App() {
             onResetPeak={onResetPeak}
           />
           <GraphPage hidden={tab !== "graph"} ready={ready} />
-          <EtcPage hidden={tab !== "toys"} />
+          <EtcPage hidden={tab !== "toys"} ready={ready} />
         </main>
       </div>
     </>

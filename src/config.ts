@@ -43,6 +43,18 @@ export type VizMode = (typeof VIZ_MODES)[number];
 export const DEFAULT_VIZ: VizMode = "fft";
 export const DEFAULT_TOOL = "info";
 
+export const TOOLS_IDS = ["info", "sounds", "flashbang", "room", "rpm", "dose", "pitch"] as const;
+export const TOYLAB_IDS = ["mosquito", "aircraft", "leak", "bpm", "periodicity"] as const;
+export const TOOL_IDS = [...TOOLS_IDS, ...TOYLAB_IDS] as const;
+export type ToolId = (typeof TOOL_IDS)[number];
+
+export const CLAP_PEAK = 0.3;
+export const CLAP_TIMEOUT_MS = 500;
+export const DETECTOR_ANALYSIS_MS = 100;
+export const INFO_REFRESH_MS = 2000;
+export const FLASH_ARM_DELAY_MS = 200;
+export const FLASH_BANG_RMS = 0.25;
+
 export const ZOOM_PRESET_META = {
   "20-80": { key: "zoom.bass", range: "20–80 Hz", icon: "speaker" },
   "60-2800": { key: "zoom.voice", range: "60–2800 Hz", icon: "lips" },
