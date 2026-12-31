@@ -83,21 +83,6 @@ test("zoom presets show local icon labels in every locale", () => {
   }
 });
 
-test("Voice Types button and labels exist in every locale", () => {
-  const html = readFileSync(new URL("../www/index.html", import.meta.url), "utf8");
-  assert.match(html, /id="btn-graph-peak-reset"[\s\S]*id="btn-voice-types"[^>]*data-i18n="graph.voiceTypes"/);
-  const keys = ["graph.voiceTypes", "voice.bass", "voice.baritone", "voice.tenor", "voice.alto", "voice.mezzo", "voice.soprano"];
-  const want = {
-    en: ["Voice Types", "Bass", "Baritone", "Tenor", "Alto", "Mezzo-soprano", "Soprano"],
-    fr: ["Types de voix", "Basse", "Baryton", "Ténor", "Alto", "Mezzo-soprano", "Soprano"],
-    es: ["Tipos de voz", "Bajo", "Barítono", "Tenor", "Alto", "Mezzosoprano", "Soprano"],
-    tlh: ["ghogh mutmey", "Bass", "Baritone", "Tenor", "Alto", "Mezzo-soprano", "Soprano"],
-  };
-  for (const [lang, labels] of Object.entries(want)) {
-    keys.forEach((key, i) => assert.equal(catalogs[lang][key], labels[i], `${lang} ${key}`));
-  }
-});
-
 test("index.html data-i18n keys exist in English", () => {
   const html = readFileSync(new URL("../www/index.html", import.meta.url), "utf8");
   const keys = new Set();

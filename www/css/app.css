@@ -174,13 +174,6 @@ html, body {
 
 select:disabled { opacity: 0.45; }
 
-.btn-ghost.active,
-.btn-ghost[aria-pressed="true"] {
-  background: var(--accent-action);
-  border-color: var(--accent-action);
-  color: var(--on-accent);
-}
-
 .btn-ghost {
   background: transparent;
   border-color: var(--line);
