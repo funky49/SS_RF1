@@ -7,7 +7,7 @@ import {
   analyzeMosquito, MosquitoTracker, analyzeModulation, EnvelopeTracker,
   findHarmonicSeries, AircraftTracker, estimateApproach, linearTrend,
   alignShift, StreamAligner, looksLikeMainsHum, findPeaks, bandLevelDb,
-} from "../www/js/detectors.js";
+} from "../src/utils/detectors.ts";
 
 function runMosquito(signal, seconds = 3) {
   const sim = new AnalyserSim();

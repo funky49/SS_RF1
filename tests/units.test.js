@@ -1,5 +1,8 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { UNITS_KEY } from "../src/config.ts";
+import { setPrefsBackend } from "../src/utils/prefs.ts";
+import { resetStorageForTests, setLocalStoreForTests, writePref } from "../src/utils/storage.ts";
 import {
   detectSystem,
   getSystem,
@@ -19,20 +22,42 @@ import {
   unitLabel,
   METRIC,
   AMERICAN,
-} from "../www/js/units.js";
+} from "../src/utils/units.ts";
 
-function fakeStorage() {
+function memoryPrefs() {
   const data = new Map();
   return {
-    getItem: (k) => (data.has(k) ? data.get(k) : null),
-    setItem: (k, v) => data.set(k, String(v)),
     data,
+    async get(key) {
+      return data.has(key) ? data.get(key) : null;
+    },
+    async set(key, value) {
+      data.set(key, value);
+    },
+    async remove(key) {
+      data.delete(key);
+    },
   };
 }
 
+function memoryLocal() {
+  const data = new Map();
+  return {
+    data,
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k),
+  };
+}
+
+let prefs;
+
 beforeEach(() => {
-  globalThis.localStorage = fakeStorage();
+  resetStorageForTests();
   resetUnitsForTests();
+  prefs = memoryPrefs();
+  setPrefsBackend(prefs);
+  setLocalStoreForTests(memoryLocal());
 });
 
 test("detectSystem maps US locales to american", () => {
@@ -44,12 +69,14 @@ test("detectSystem maps US locales to american", () => {
   assert.equal(detectSystem(""), METRIC);
 });
 
-test("stored choice overrides locale default and persists", () => {
+test("stored choice overrides locale default and persists", async () => {
   setSystem(AMERICAN);
-  assert.equal(globalThis.localStorage.getItem("soundseer.units.v1"), AMERICAN);
+  await Promise.resolve();
+  assert.equal(prefs.data.get(UNITS_KEY), AMERICAN);
   resetUnitsForTests();
   assert.equal(getSystem(), AMERICAN);
   setSystem(METRIC);
+  await Promise.resolve();
   resetUnitsForTests();
   assert.equal(getSystem(), METRIC);
 });
@@ -76,6 +103,12 @@ test("immediate subscription reports the current system", () => {
   const seen = [];
   onUnitsChange((s) => seen.push(s), { immediate: true });
   assert.deepEqual(seen, [AMERICAN]);
+});
+
+test("cached units load after hydrate", async () => {
+  await writePref(UNITS_KEY, AMERICAN);
+  resetUnitsForTests();
+  assert.equal(getSystem(), AMERICAN);
 });
 
 test("temperature conversions round-trip", () => {
