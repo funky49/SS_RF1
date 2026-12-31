@@ -344,6 +344,73 @@ function updateHum(now) {
   renderHum(humTracker.update(analyzeHum(win, engine.sampleRate), now / 1000));
 }
 
+const PITCH_TRACE_LEN = 180;
+const pitchTrace = [];
+
+function clearPitchTrace() {
+  pitchTrace.length = 0;
+  drawPitchTrace();
+}
+
+function pushPitchTrace(hz) {
+  pitchTrace.push(hz > 0 ? hz : 0);
+  if (pitchTrace.length > PITCH_TRACE_LEN) pitchTrace.shift();
+  drawPitchTrace();
+}
+
+function drawPitchTrace() {
+  const canvas = document.getElementById("pitch-trace");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  const colors = getThemeColors();
+  ctx.fillStyle = colors.window;
+  ctx.fillRect(0, 0, w, h);
+  const valid = pitchTrace.filter((hz) => hz > 0);
+  if (!valid.length) return;
+
+  let lo = Math.min(...valid);
+  let hi = Math.max(...valid);
+  const minSpan = 8;
+  if (hi - lo < minSpan) {
+    const mid = (hi + lo) / 2;
+    lo = mid - minSpan / 2;
+    hi = mid + minSpan / 2;
+  } else {
+    const pad = (hi - lo) * 0.12;
+    lo -= pad;
+    hi += pad;
+  }
+
+  const xAt = (i) => {
+    const slot = PITCH_TRACE_LEN - pitchTrace.length + i;
+    return (slot / (PITCH_TRACE_LEN - 1)) * (w - 1);
+  };
+  const yAt = (hz) => h - 3 - ((hz - lo) / (hi - lo)) * (h - 6);
+
+  ctx.strokeStyle = colors.trace;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  let drawing = false;
+  for (let i = 0; i < pitchTrace.length; i++) {
+    const hz = pitchTrace[i];
+    if (!(hz > 0)) {
+      drawing = false;
+      continue;
+    }
+    const x = xAt(i);
+    const y = yAt(hz);
+    if (!drawing) {
+      ctx.moveTo(x, y);
+      drawing = true;
+    } else {
+      ctx.lineTo(x, y);
+    }
+  }
+  ctx.stroke();
+}
+
 function clearData() {
   setText("m-db", "— dB");
   setText("m-db-hold", t("data.holdEmpty"));
@@ -352,6 +419,7 @@ function clearData() {
   setText("m-peak-hold", t("data.holdEmpty"));
   setText("m-pitch", "— Hz");
   setText("m-note", "—");
+  clearPitchTrace();
   setText("m-zcr", "—");
   setText("m-zcr-hz", "\u00a0");
   setText("m-centroid", "— Hz");
@@ -384,6 +452,7 @@ function updateData(frame) {
   setText("m-peak-hold", t("data.hold", { value: Number.isFinite(peakH) ? peakH.toFixed(4) : "—" }));
   setText("m-pitch", pitch.hz ? `${pitch.hz.toFixed(1)} Hz` : "— Hz");
   setText("m-note", pitch.hz ? `${note.name}${note.octave} (${note.cents >= 0 ? "+" : ""}${note.cents}¢)` : "—");
+  pushPitchTrace(pitch.hz);
   setText("m-zcr", zcr.toFixed(3));
   setText("m-zcr-hz", zcr > 0 ? `≈ ${Math.round((zcr * frame.sampleRate) / 2)} Hz` : "\u00a0");
   setText("m-centroid", centroid > 0 ? `${centroid.toFixed(0)} Hz` : "— Hz");
@@ -479,6 +548,7 @@ onThemeChange(() => {
   viz.onThemeChanged();
   const all = bandZoomEl.querySelector('[data-band="all"]');
   if (all) all.style.setProperty("--c", getThemeColors().muted);
+  drawPitchTrace();
 });
 onLangChange(() => {
   applyI18n();
