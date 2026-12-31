@@ -1,5 +1,5 @@
-import { DEFAULT_THEME, THEME_CANVAS, THEME_KEY, THEMES, type ThemeId } from "../config";
-import { isThemeValue, readPaintCache, writePref } from "./storage";
+import { DEFAULT_THEME, THEME_CANVAS, THEME_KEY, THEMES, type ThemeId } from "../config.ts";
+import { isThemeValue, readPaintCache, writePref } from "./storage.ts";
 
 type Listener = (theme: ThemeId) => void;
 

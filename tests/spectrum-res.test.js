@@ -11,7 +11,7 @@ import {
   resampleSpectrum,
   parabolicPeak,
   findSpectrumPeaks,
-} from "../www/js/spectrum-res.js";
+} from "../src/utils/spectrumRes.ts";
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ""} expected ${b} ± ${tol}, got ${a}`);
 

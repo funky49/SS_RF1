@@ -19,7 +19,7 @@ import {
   formatTimeDiv,
   formatUnitsPerDiv,
   formatFrequency,
-} from "../www/js/scope.js";
+} from "../src/utils/scope.ts";
 
 const SR = 48000;
 

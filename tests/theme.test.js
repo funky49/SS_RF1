@@ -11,7 +11,7 @@ import {
   resetThemeForTests,
   setTheme,
 } from "../www/js/theme.js";
-import { parseRgb, readThemeColors, rgbCsv } from "../www/js/theme-colors.js";
+import { parseRgb, readThemeColors, rgbCsv } from "../src/utils/themeColors.ts";
 
 function fakeStorage() {
   const data = new Map();
