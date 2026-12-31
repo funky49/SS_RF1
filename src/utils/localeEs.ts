@@ -5,7 +5,7 @@ const catalog: Record<string, string> = {
 
   "boot.fileTitle": "Abra SpectraSeer mediante un servidor web",
   "boot.fileBody": "Los navegadores bloquean los módulos JavaScript en páginas file://, así que la aplicación no puede arrancar si index.html se abre directamente.",
-  "boot.fileHint": "Desde la carpeta del repositorio ejecute npm start (o python3 -m http.server 4173 -d www) y abra http://localhost:4173/.",
+  "boot.fileHint": "Desde la carpeta del repositorio ejecute npm start (o npm run build && npm run preview) y abra http://localhost:4173/.",
   "boot.failTitle": "SpectraSeer no pudo arrancar",
   "boot.failBody": "Los scripts de la aplicación no se cargaron. Use Chrome, Edge, Firefox o Safari actualizados, y compruebe que el servidor envía los archivos .js como text/javascript.",
 

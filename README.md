@@ -4,10 +4,12 @@ Audio tricorder for phone and tablet microphones. Web-first (test in Android Chr
 
 Repo: [funky49/SS_RF1](https://github.com/funky49/SS_RF1) (SpectraSeer refactor). Companion to [P1_BassLab](https://github.com/funky49/basslab1.6ff).
 
+The shipped app is the Vite / React build in `dist/`. The previous vanilla tree stays in `www/` for now and is not what Pages, `npm start`, or Capacitor serve.
+
 ## Features
 
 - **Top strip** — live mic waveform  
-- **DATA** — dB, RMS, peak (+ hold), pitch/note, ZCR, spectral centroid, **mains hum (50 / 60 Hz)**, loudness with real-world comparisons, mic disclaimer, multi-mic best-input picker; "What do these mean?" shows a definition under every value  
+- **DATA** — dB, RMS, peak (+ hold), pitch/note with a short pitch-over-time trace, ZCR, spectral centroid, **mains hum (50 / 60 Hz)**, loudness with real-world comparisons, mic disclaimer, multi-mic best-input picker; "What do these mean?" shows a definition under every value  
 - **GRAPH** — waveform, oscilloscope, FFT bars, spectrogram, circular/radial, waterfall; zoom presets; frequency band color markers; frequency-axis zoom/pan and band zoom buttons; fullscreen + portrait (View / Zoom / Exit stay on screen in fullscreen; Esc also exits); the part of a view above Nyquist is shaded  
 - **ETC...** — Settings (units: Metric / American; language: English / Français / Español / Klingon; theme: 1960s / 1970s / 1980s), Tools (mic/device info, sound toys, flash-to-bang, room size, RPM, loudness dose, pitch/note), and Toylab (mosquito detector, aircraft detector, leak/hiss, BPM, periodicity)
 
@@ -20,7 +22,7 @@ Tap **What do these mean?** on the DATA tab to show these definitions in the app
 | Level (dB) | RMS of the last ~85 ms window in decibels, offset so digital full scale ≈ 94 dB. Relative, not calibrated SPL; +6 dB ≈ twice the amplitude. Hold = recent maximum. |
 | RMS | Root-mean-square amplitude (0–1, 1 = full scale); a full-scale sine reads 0.707. |
 | Peak | Largest absolute sample in the window (0–1); near 1.0 = clipping. |
-| Pitch / note | Fundamental frequency (20 Hz–2 kHz) from normalized autocorrelation (McLeod NSDF: first strong repeat, parabolic interpolation), nearest note and cents. "—" for noise, silence or sounds with no clear period. Two tones share one period at their common divisor (40 + 60 Hz → 20 Hz). |
+| Pitch / note | Fundamental frequency (20 Hz–2 kHz) from normalized autocorrelation (McLeod NSDF: first strong repeat, parabolic interpolation), nearest note and cents. "—" for noise, silence or sounds with no clear period. Two tones share one period at their common divisor (40 + 60 Hz → 20 Hz). A short trace under the note scrolls the last 180 samples and breaks the line when pitch drops out. |
 | ZCR | Zero crossings per sample (≈ 2·f ÷ sample rate for a tone, shown as Hz below the value). Low for bass/tones, high for hiss. |
 | Centroid | Spectral centroid: magnitude-weighted mean frequency ("brightness"). |
 | Mains hum | 50 Hz vs 60 Hz power-line hum and its harmonics; see below. |
@@ -29,7 +31,7 @@ DATA uses `getFloatTimeDomainData` (byte data only as a fallback) so quiet signa
 
 ### Mains hum detector (DATA)
 
-Looks for narrow, steady tones at 50 or 60 Hz and their harmonics (100/120, 150/180, 200/240 Hz). DSP lives in `www/js/hum.js` (pure, unit tested in `tests/hum.test.mjs`).
+Looks for narrow, steady tones at 50 or 60 Hz and their harmonics (100/120, 150/180, 200/240 Hz). DSP lives in `src/utils/hum.ts` (pure, unit tested in `tests/hum.test.mjs`).
 
 - A dedicated `AnalyserNode` (fftSize 32768 ≈ 0.68 s at 48 kHz) supplies a contiguous float window every 250 ms. It is low-passed (Blackman-windowed sinc) and decimated to ~3 kHz, then Goertzel filters probe a 0.2 Hz grid around each harmonic (±0.5 Hz at 50/60 Hz, wider for higher harmonics) through a Hann window. The main 4096-point analyser (11.7 Hz bins) is too coarse to tell 50 from 60 Hz.
 - Each harmonic is compared with its local noise floor (median of probes ~6–10 Hz away, measured through a Blackman-Harris window so a strong hum's own leakage does not lift it) and must beat everything 3–6 Hz around it (rejects window side lobes of a nearby tone such as 55 Hz). It counts as present at ≥ 10 dB above the floor.
@@ -37,9 +39,9 @@ Looks for narrow, steady tones at 50 or 60 Hz and their harmonics (100/120, 150/
 - Shows status, mains frequency, the measured fundamental (from the strongest harmonic ÷ its number), the hum level above the noise floor (strongest harmonic) and a bar per harmonic.
 - Phone mics and noise suppression / high-pass filters often remove the 50/60 Hz fundamental itself, so the harmonics count as much as the fundamental (a lone 100 Hz tone reads "possible, 50 Hz"). Musical notes near a harmonic (e.g. G2 98 Hz, D3 146.8 Hz) and tones 3–5 Hz off are rejected in the tests, but a steady machine tone that happens to sit on 100/120 Hz will still read as hum.
 
-### Mosquito + aircraft detectors (TOOLS → Toylab)
+### Mosquito + aircraft detectors (ETC... → Toylab)
 
-Both are *sound-pattern spotters* built on the shared mic/analyser (no extra mic stream); DSP lives in `www/js/detectors.js`, UI glue in `www/js/detector-ui.js`. They only run while their panel is open and the screen is on.
+Both are *sound-pattern spotters* built on the shared mic/analyser (no extra mic stream); DSP lives in `src/utils/detectors.ts`, UI in `src/components/MosquitoDetector.tsx` and `src/components/AircraftDetector.tsx`. They only run while their panel is open and the screen is on.
 
 - **Mosquito detector** — looks for a narrow tone at ~300–900 Hz that holds within ±25 Hz for ~1 s, sits ≥12 dB above the local noise floor, and has 2x/3x harmonics. Shows none / possible / likely, wingbeat Hz, a 300–900 Hz spectrum zoom, a detection log, and optional vibrate/beep. Works only when the mosquito is very close to the mic in a quiet room; whistles, beeps, fans and mains hum can false-trigger it.
 - **Aircraft detector** — scores helicopter (10–40 Hz rotor modulation), drone (100–400 Hz harmonic series, pitch wobble, high whine), propeller airplane (low tonal series) and jet/airplane (low-frequency broadband rumble). Approaching / receding comes from the smoothed level trend over ~10 s, plus Doppler pitch drift for tonal sounds (a weak cue). Wind, traffic, HVAC and fans cause false positives; confidence is a heuristic score, not a probability, and this is not reliable identification.
@@ -51,7 +53,7 @@ In FFT bars, spectrogram, waterfall and radial views you can zoom into the frequ
 - **Pinch** with two fingers to zoom, **drag** to pan; on desktop use the **mouse wheel** to zoom and **drag** to pan (horizontal wheel/shift+wheel pans). **Double-tap / double-click** resets the view.
 - **Band buttons** under the graph (All, Sub-bass 20–60 Hz, Bass, Low mid, Mid, High mid, Presence, Brilliance) animate the view to that band; the strip scrolls horizontally on small screens. Manual pinch/pan clears the highlighted button.
 - The view is limited to 20 Hz up to the top of the selected **Zoom** preset. Picking a preset (Bass 20–80 Hz, Human Voice 60–2800 Hz, Human Hearing 20 Hz–20 kHz, Cat Hearing 20 Hz–64 kHz) resets the view to that range. Zoom state is not persisted.
-- **Low-frequency resolution** — the spectrum views use their own analyser whose FFT size follows the visible range (`www/js/spectrum-res.js`): enough for ~128 bins across the view, from 4096 up to 32768 points. At 48 kHz the 20–80 Hz view goes from 11.7 Hz bins (5 bins, blocky) to 1.46 Hz bins (41 bins). 32768 is used only when the view tops out at ≤ 300 Hz (FFT bars, radial); spectrogram and waterfall stop at 16384 (2.9 Hz bins, ~0.34 s window) to keep onsets readable; views up to 1.2 kHz get ≤ 16384, wider views ≤ 8192, and full-range views stay at 4096. When bins are ≥ 2 px wide, FFT bars become a smooth curve and the three strongest peaks are labeled with parabolically interpolated Hz. Peak hold resets when the FFT size changes. DATA, TOOLS, detectors and the oscilloscope keep the fixed 4096-point analyser.
+- **Low-frequency resolution** — the spectrum views use their own analyser whose FFT size follows the visible range (`src/utils/spectrumRes.ts`): enough for ~128 bins across the view, from 4096 up to 32768 points. At 48 kHz the 20–80 Hz view goes from 11.7 Hz bins (5 bins, blocky) to 1.46 Hz bins (41 bins). 32768 is used only when the view tops out at ≤ 300 Hz (FFT bars, radial); spectrogram and waterfall stop at 16384 (2.9 Hz bins, ~0.34 s window) to keep onsets readable; views up to 1.2 kHz get ≤ 16384, wider views ≤ 8192, and full-range views stay at 4096. When bins are ≥ 2 px wide, FFT bars become a smooth curve and the three strongest peaks are labeled with parabolically interpolated Hz. Peak hold resets when the FFT size changes. DATA, ETC... tools, detectors and the oscilloscope keep the fixed 4096-point analyser.
 
 ### Oscilloscope (GRAPH → View → Oscilloscope)
 
@@ -64,27 +66,29 @@ Time-domain scope with a 10 × 8 graticule, green phosphor trace with adjustable
 
 ## Try it on your phone (easiest)
 
-Open **https://funky49.github.io/SS_RF1/** in Android Chrome and tap **Enable mic**. It is HTTPS, so the mic works with no setup. Every push to `main` that touches `www/` redeploys it (see [Deploying to GitHub Pages](#deploying-to-github-pages)).
+Open **https://funky49.github.io/SS_RF1/** in Android Chrome and tap **Enable mic**. It is HTTPS, so the mic works with no setup. After this cutover is merged, every push to `main` that touches the React app redeploys it (see [Deploying to GitHub Pages](#deploying-to-github-pages)). Until that merge and Pages deploy, the live phone page still serves the previous `www/` build.
 
-## Run locally (no build, no Android tooling)
+## Run locally
 
-`www/` is plain HTML/CSS/ES modules. There is no build step; any static web server works. `www/` is still the shipped app; the React shell in `src/` is unreleased and is opened with `npm run dev` (Node 22+ for the TypeScript tests). The React DATA page is in that dev server; `npm start` still serves `www/`.
-
-```bash
-npm install   # optional for the web app; only the Capacitor shell needs the packages
-npm start     # zero-dependency Node server for www/ on port 4173 (Node 18+)
-```
-
-Then open `http://localhost:4173/`. Use another port with `npm start -- 8080` or `PORT=8080 npm start`.
-
-Other static servers work too:
+The React app needs a Vite build or the Vite dev server. Node 20.19+ (Vite 8). Hash routes (`#/data`, `#/graph`, `#/toys`) work on Pages and inside Capacitor.
 
 ```bash
-python3 -m http.server 4173 -d www
-npx serve www -l 4173
+npm install
+npm start     # Vite dev server on port 4173
 ```
 
-Do **not** open `www/index.html` by double-clicking it. Browsers block ES modules on `file://` pages, so the app cannot start (it shows a message saying so).
+Then open `http://localhost:4173/`. `npm run dev` is the same server. For the production build:
+
+```bash
+npm run build
+npm run preview   # serves dist/ on port 4173
+```
+
+`scripts/serve.mjs` can also serve a built `dist/` with no Vite process: `npm run build && node scripts/serve.mjs`.
+
+Do **not** open `index.html` or `dist/index.html` by double-clicking it. Browsers block ES modules on `file://` pages, so the app cannot start (it shows a message saying so).
+
+`www/` is still in the repo as the previous vanilla app. It is not started by `npm start`.
 
 ## Microphone needs HTTPS or localhost
 
@@ -105,50 +109,52 @@ Ways to test on an Android phone:
 
 ## Deploying to GitHub Pages
 
-`.github/workflows/pages.yml` publishes `www/` to GitHub Pages on every push to `main` that changes `www/` (or run it manually from the Actions tab).
+`.github/workflows/pages.yml` runs `npm ci` and `npm run build`, stamps `dist/build-info.json`, and publishes `dist/` to GitHub Pages on every push to `main` that changes the React app (`src/`, `index.html`, `public/`, Vite/TS config, `package.json`) or the workflow (or run it manually from the Actions tab).
 
-One-time setup: in the repo go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. Then re-run the "Deploy www to GitHub Pages" workflow from the **Actions** tab. The site is at https://funky49.github.io/SS_RF1/.
+One-time setup: in the repo go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. Then re-run the "Deploy React build to GitHub Pages" workflow from the **Actions** tab. The site is at https://funky49.github.io/SS_RF1/.
 
-Until the source is switched, the workflow skips deployment with a notice, and Pages keeps serving the repo root from the `main` branch; the root `index.html` redirects to `www/`, so the same URL still opens the app.
+Until the source is switched, the workflow skips deployment with a notice, and Pages keeps serving the repo root from the `main` branch. After this cutover the root `index.html` is the Vite entry, so a branch-source Pages site will not run the app until Source is **GitHub Actions**.
 
 ## Capacitor Android (optional)
 
 ```bash
 npm install
-npx cap add android   # once
+npm run build
 npx cap sync android
 npx cap open android
 ```
 
-`webDir` is `www`. Grant `RECORD_AUDIO` when prompted.
+`webDir` is `dist`. `npm run cap:sync` builds first, then copies `dist/` into the Android project. Keep `appId` `com.funky49.soundseer`, display name SpectraSeer, and `androidScheme` `https`. Grant `RECORD_AUDIO` when prompted. Android Studio waits until after this React cutover; this slice does not open it.
 
 ## Scripts
 
 | Script | Purpose |
 |--------|---------|
-| `npm start` | Zero-dependency static server for `www` on port 4173 (prints local + LAN URLs) |
-| `npm run serve` | Same as `npm start` |
-| `npm test` | Node unit tests (`tests/*.test.js`, `tests/*.test.mjs`; Node 18+): metrics/pitch, hum detector, detectors, scope, spectrum resolution, units, theme, language |
-| `npm run cap:sync` | Copy web assets into Android project |
+| `npm start` | Vite dev server for the React app on port 4173 (LAN host enabled) |
+| `npm run serve` / `npm run dev` | Same as `npm start` |
+| `npm run build` | Typecheck and write the production app to `dist/` |
+| `npm run preview` | Serve the production `dist/` build on port 4173 |
+| `npm test` | Node unit tests (`tests/*.test.js`, `tests/*.test.mjs`, `tests/*.test.ts`) |
+| `npm run cap:sync` | Build `dist/` and copy it into the Android project |
 | `npm run cap:open:android` | Open Android Studio |
 
 ## Units (Metric / American)
 
-TOOLS → Settings has a Metric / American toggle, saved in `localStorage` (`soundseer.units.v1`). The default comes from `navigator.language` (`*-US` → American, otherwise Metric); a saved choice wins. Frequencies, dB, BPM and RPM are never converted.
+ETC... → Settings has a Metric / American toggle, saved with Capacitor Preferences (`soundseer.units.v1`), with a one-time read of the legacy `localStorage` key. The default comes from `navigator.language` (`*-US` → American, otherwise Metric); a saved choice wins. Frequencies, dB, BPM and RPM are never converted.
 
 ## Theme (1960s / 1970s / 1980s)
 
-TOOLS → Settings has a Theme control under Language. The choice is saved in `localStorage` (`soundseer.theme.v1`) and applied as `document.documentElement.dataset.theme`. Missing or invalid values use **1980s**. Tokens live in `www/css/styleguide.css`. Fonts are local system stacks; the app does not load Google Fonts. Frequency-band colors, peak hold, warnings, and danger stay the same in every theme. Canvas traces, grids, and instrument labels follow the active theme.
+ETC... → Settings has a Theme control. The choice is saved with Preferences (`soundseer.theme.v1`) and applied as `document.documentElement.dataset.theme`. A `localStorage` paint cache is also written so the head script can set the theme before first paint. Missing or invalid values use **1980s**. Tokens live in `src/styles/variables.css`. Fonts are local system stacks; the app does not load Google Fonts. Frequency-band colors, peak hold, warnings, and danger stay the same in every theme. Canvas traces, grids, and instrument labels follow the active theme.
 
 ## Language (English / Français / Español / tlhIngan Hol)
 
-TOOLS → Settings has a Language control under Units. The choice is saved in `localStorage` (`soundseer.lang.v1`) and applied as `document.documentElement.lang`. Missing or invalid values use **English** (`en`). The default does not follow `navigator.language`. Codes: `en`, `fr`, `es`, `tlh`. In English, French, and Spanish the Klingon button reads **Klingon**. When the UI is already Klingon, that button reads **tlhIngan Hol**. Klingon uses Latin orthography; DSP tokens such as Hz, dB, FFT, and note names stay readable. Strings live in `www/js/locales/` and are applied by `www/js/i18n.js` with no framework.
+ETC... → Settings has a Language control. The choice is saved with Preferences (`soundseer.lang.v1`) and applied as `document.documentElement.lang`. A `localStorage` paint cache is also written for the head script. Missing or invalid values use **English** (`en`). The default does not follow `navigator.language`. Codes: `en`, `fr`, `es`, `tlh`. In English, French, and Spanish the Klingon button reads **Klingon**. When the UI is already Klingon, that button reads **tlhIngan Hol**. Klingon uses Latin orthography; DSP tokens such as Hz, dB, FFT, and note names stay readable. Strings live in `src/utils/localeEn.ts` (and `localeFr.ts`, `localeEs.ts`, `localeTlh.ts`) and are applied by `src/utils/i18n.ts`.
 
-Reuse in new tools with `www/js/units.js`: compute in SI, format for display, and re-render on change.
+Reuse in new tools with `src/utils/units.ts`: compute in SI, format for display, and re-render on change.
 
-```js
+```ts
 import { formatDistance, formatLength, formatSpeed, formatTemperature,
-         temperatureToCelsius, onUnitsChange, getSystem } from "./units.js";
+         temperatureToCelsius, onUnitsChange, getSystem } from "./units";
 
 formatDistance(meters);        // "343 m" / "1.50 km"  |  "1125 ft" / "0.93 mi"
 formatLength(meters);          // "4.3 m" / "50 cm"    |  "14.1 ft" / "4 in"
@@ -158,18 +164,19 @@ const c = temperatureToCelsius(inputValue, getSystem());   // user input → SI
 onUnitsChange(() => render());                             // live updates
 ```
 
-In HTML, `<span data-unit="temperature">°C</span>` is relabelled automatically (`temperature`, `length`, `distance`, `speed`). Run the unit tests with `npm test`.
+Run the unit tests with `npm test`.
 
-### TOOLS notes
+### ETC... notes
 
 - Pitch / note, periodicity and RPM use the same pitch estimator as DATA (pitch finder 20 Hz–2 kHz, RPM/periodicity 20–400 Hz). Tools only compute while their panel is visible; the loudness dose keeps accumulating in the background while running.
-- **Room size** waits until the clap has scrolled into the first quarter of the 4096-sample window, then measures the delay to the first echo that rises out of the clap's decay (`findEcho` in `metrics.js`), so it reaches surfaces up to ~14 m away.
+- **Room size** waits until the clap has scrolled into the first quarter of the 4096-sample window, then measures the delay to the first echo that rises out of the clap's decay (`findEcho` in `src/utils/metrics.ts`), so it reaches surfaces up to ~14 m away.
 - **Loudness dose** uses the NIOSH rule (100 % = 8 h at 85 dB, 3 dB exchange rate, nothing counted below 80 dB). Gaps longer than 1 s (mic off, screen off) are not counted.
 - **RPM** = 120 × hum frequency ÷ poles; for N pulses per revolution enter 2 × N.
+- The third tab label is **ETC...**. The route and saved tab id stay `toys`.
 
 ### Build stamp
 
-TOOLS → Settings shows the build. `www/build-info.json` is committed with placeholder values (so local runs do not 404) and the Pages workflow overwrites it with the commit SHA and date at deploy time.
+ETC... → Settings shows the build. `public/build-info.json` is copied into `dist/` with placeholder values (so local runs do not 404) and the Pages workflow overwrites `dist/build-info.json` with the commit SHA and date at deploy time.
 
 ## Disclaimer
 

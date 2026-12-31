@@ -5,7 +5,7 @@ const catalog: Record<string, string> = {
 
   "boot.fileTitle": "web server lo' SpectraSeer yIpoSmoH",
   "boot.fileBody": "file:// pagesDaq JavaScript modules bot browsers, vaj index.html directly DapoSmoHchugh app Qapbe'.",
-  "boot.fileHint": "repo folderDaq npm start (pagh python3 -m http.server 4173 -d www) yIlo', 'ej http://localhost:4173/ yIpoSmoH.",
+  "boot.fileHint": "repo folderDaq npm start (pagh npm run build && npm run preview) yIlo', 'ej http://localhost:4173/ yIpoSmoH.",
   "boot.failTitle": "SpectraSeer Qapbe'",
   "boot.failBody": "app scripts loadbe'. Chrome, Edge, Firefox, pagh Safari chu' yIlo', 'ej server .js files text/javascript nob 'e' yIlegh.",
 
