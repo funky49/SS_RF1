@@ -12,7 +12,7 @@ import { micUnavailableReason } from "./utils/audioEngine";
 import { hydrateShell } from "./utils/boot";
 import { clearData, micErrorText, renderHum, updateData, updateHum } from "./utils/dataReadouts";
 import { t } from "./utils/i18n";
-import { engine, humTracker, resetHolds, resetLiveState } from "./utils/runtime";
+import { engine, humTracker, resetHolds, resetLiveState, viz } from "./utils/runtime";
 import { drawStripWave } from "./utils/stripWave";
 import { loadSettings, saveSettings } from "./utils/storage";
 import { useLang, useT } from "./utils/useI18n";
@@ -135,6 +135,10 @@ export default function App() {
         dataWasLive.current = !!frame;
         if (frame) lastHumAt.current = updateHum(performance.now(), lastHumAt.current);
       }
+      const graphPanel = document.getElementById("panel-graph");
+      if (graphPanel && !graphPanel.hidden) {
+        viz.draw(frame ? engine.pullSpectrum(frame, viz.desiredFftSize(frame.sampleRate)) : null);
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -144,6 +148,7 @@ export default function App() {
   useEffect(() => {
     (window as Window & { SoundSeer?: unknown }).SoundSeer = {
       engine,
+      viz,
       settings: () => loadSettings(),
     };
   }, []);
@@ -243,7 +248,7 @@ export default function App() {
             onRescan={() => { void onRescan(); }}
             onResetPeak={onResetPeak}
           />
-          <GraphPage hidden={tab !== "graph"} />
+          <GraphPage hidden={tab !== "graph"} ready={ready} />
           <EtcPage hidden={tab !== "toys"} />
         </main>
       </div>
