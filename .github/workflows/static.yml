@@ -31,13 +31,27 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Stamp build
+        run: |
+          printf '{"sha":"%s","branch":"%s","date":"%s"}\n' \
+            "$(git rev-parse --short HEAD)" "${GITHUB_REF_NAME}" "$(date -u +'%Y-%m-%d %H:%M UTC')" \
+            > dist/build-info.json
+          cat dist/build-info.json
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
-          path: '.'
+          path: dist
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
