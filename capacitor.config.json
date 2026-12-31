@@ -1,7 +1,7 @@
 {
   "appId": "com.funky49.soundseer",
   "appName": "SpectraSeer",
-  "webDir": "www",
+  "webDir": "dist",
   "server": {
     "androidScheme": "https"
   },

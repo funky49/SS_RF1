@@ -11,7 +11,7 @@ Repo: [funky49/SS_RF1](https://github.com/funky49/SS_RF1). Companion to [P1_Bass
 - **Top strip** — live mic waveform
 - **DATA** — levels, pitch/note, spectrum metrics, mains hum, loudness comparisons, mic picker + disclaimer
 - **GRAPH** — visualizers (fullscreen + portrait)
-- **TOYS** — tools, detectors, sound toys, Settings (units)
+- **ETC...** — tools, Toylab detectors, sound toys, Settings (units, language, theme). Saved tab id stays `toys`.
 
 ## Platforms
 
@@ -23,17 +23,17 @@ Repo: [funky49/SS_RF1](https://github.com/funky49/SS_RF1). Companion to [P1_Bass
 | Decision | Notes |
 |----------|--------|
 | Keep all visualizers for now | User will cut/adjust later |
-| Tools under TOYS | Not a separate tab |
+| Tools under ETC... | Not a separate tab; saved id stays `toys` |
 | BassLab strip sync | Deferred |
 | GRAPH | Fullscreen + portrait first-class |
 | Peak hold | Levels + visualizers where it fits |
 | Mic disclaimer | Readings depend on device hardware |
 | Band markers | Colored vertical lines (sub-bass → brilliance) |
 | Tempo | Auto + tap |
-| TOYS tools | Flash-to-bang, room size, RPM, leak/hiss, loudness dose, periodicity, pitch/note, BPM |
+| ETC... tools | Flash-to-bang, room size, RPM, leak/hiss, loudness dose, periodicity, pitch/note, BPM; Toylab holds mosquito, aircraft, leak, BPM, periodicity |
 | Loudness | Real-world comparisons (e.g. vacuum, motorcycle) |
 | Multi-mic | Best input only (not multi-source compare) |
-| Units | Metric / American (TOYS → Settings) |
+| Units | Metric / American (ETC... → Settings) |
 
 ## Shipped (main)
 
@@ -48,8 +48,9 @@ As of latest `main` (post–2026-12-05):
 | [#6](https://github.com/funky49/SS_RF1/pull/6) Oscilloscope | **Merged** |
 | Low-freq FFT resolution (`spectrum-res.js`, adaptive analyser) | **On main** |
 | Mains hum detector (`hum.js`) + related DATA/engine fixes | **On main** |
-| Pitch (McLeod/NSDF), dose, clap-echo, TOYS visibility fixes | **On main** |
-| Pages workflow stamps `www/build-info.json`; root redirect for legacy Pages | **On main** |
+| Pitch (McLeod/NSDF), dose, clap-echo, ETC... visibility fixes | **On main** |
+| Pages workflow stamps `www/build-info.json`; root redirect for legacy Pages | **On main** until the React cutover merges |
+| React shell, DATA (including pitch trace), GRAPH, ETC... Tools/Toylab | **On main**; `www/` still shipped until cutover |
 
 ### Open PR
 
@@ -71,7 +72,8 @@ Live site: https://funky49.github.io/SS_RF1/
 
 ## Unfinished
 
-- Pages **Source** may still need Settings → GitHub Actions (workflow skips deploy until then; root `index.html` redirect keeps URL usable)
+- Pages **Source** may still need Settings → GitHub Actions (workflow skips deploy until then)
+- React cutover PR: switch Pages, Capacitor `webDir`, and `npm start` to the Vite `dist/` build; keep `www/` on disk
 - Real-device phone testing (HTTPS / adb reverse)
 - PR **#7** merge decision
 - Icon simplification

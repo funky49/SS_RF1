@@ -4,15 +4,15 @@
   "description": "SpectraSeer — audio tricorder",
   "private": true,
   "engines": {
-    "node": ">=18"
+    "node": ">=20.19.0"
   },
   "scripts": {
-    "start": "node scripts/serve.mjs",
-    "serve": "node scripts/serve.mjs",
+    "start": "vite",
+    "serve": "vite",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "cap:sync": "npx cap sync android",
+    "cap:sync": "npm run build && npx cap sync android",
     "cap:add:android": "npx cap add android",
     "cap:open:android": "npx cap open android",
     "test": "node --experimental-strip-types --test tests/*.test.js tests/*.test.mjs tests/*.test.ts"
