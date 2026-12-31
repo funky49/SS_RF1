@@ -78,7 +78,9 @@ export function DataPage({
         <MetricCard title={t("data.levelTitle")} label={t("data.level")} valueId="m-db" holdId="m-db-hold" def={t("data.levelDef")} />
         <MetricCard title={t("data.rmsTitle")} label="RMS" valueId="m-rms" def={t("data.rmsDef")} />
         <MetricCard title={t("data.peakTitle")} label={t("data.peak")} valueId="m-peak" holdId="m-peak-hold" def={t("data.peakDef")} />
-        <MetricCard title={t("data.pitchTitle")} label={t("data.pitch")} valueId="m-pitch" holdId="m-note" def={t("data.pitchDef")} />
+        <MetricCard title={t("data.pitchTitle")} label={t("data.pitch")} valueId="m-pitch" holdId="m-note" def={t("data.pitchDef")}>
+          <canvas id="pitch-trace" width={320} height={56} aria-hidden="true" />
+        </MetricCard>
         <MetricCard title={t("data.zcrTitle")} label="ZCR" valueId="m-zcr" holdId="m-zcr-hz" def={t("data.zcrDef")} />
         <MetricCard title={t("data.centroidTitle")} label={t("data.centroid")} valueId="m-centroid" def={t("data.centroidDef")} />
         <HumCard />

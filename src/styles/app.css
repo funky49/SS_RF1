@@ -308,6 +308,15 @@ select:disabled { opacity: 0.45; }
 .metric { min-width: 0; }
 .metric-wide { grid-column: 1 / -1; }
 
+#pitch-trace {
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin-top: 0.4rem;
+  background: var(--instrument-bg);
+  border: 1px solid var(--line);
+}
+
 .data-head {
   display: flex;
   justify-content: flex-end;

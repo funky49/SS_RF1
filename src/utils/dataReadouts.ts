@@ -12,6 +12,7 @@ import {
   spectralCentroid,
   zcrFromTime,
 } from "./metrics.ts";
+import { clearPitchTrace, pushPitchTrace } from "./pitchTrace.ts";
 import { dbHold, engine, humTracker, peakHold } from "./runtime.ts";
 
 const HUM_STATUS = { none: "hum.none", possible: "hum.possible", likely: "hum.likely" } as const;
@@ -72,6 +73,7 @@ export function clearData() {
   setText("m-peak-hold", t("data.holdEmpty"));
   setText("m-pitch", "— Hz");
   setText("m-note", "—");
+  clearPitchTrace();
   setText("m-zcr", "—");
   setText("m-zcr-hz", "\u00a0");
   setText("m-centroid", "— Hz");
@@ -107,6 +109,7 @@ export function updateData(frame: AudioFrame | null) {
   setText("m-peak-hold", t("data.hold", { value: Number.isFinite(peakH) ? peakH.toFixed(4) : "—" }));
   setText("m-pitch", pitch.hz ? `${pitch.hz.toFixed(1)} Hz` : "— Hz");
   setText("m-note", pitch.hz ? `${note.name}${note.octave} (${note.cents >= 0 ? "+" : ""}${note.cents}¢)` : "—");
+  pushPitchTrace(pitch.hz);
   setText("m-zcr", zcr.toFixed(3));
   setText("m-zcr-hz", zcr > 0 ? `≈ ${Math.round((zcr * frame.sampleRate) / 2)} Hz` : "\u00a0");
   setText("m-centroid", centroid > 0 ? `${centroid.toFixed(0)} Hz` : "— Hz");
