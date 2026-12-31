@@ -1,4 +1,4 @@
-import { BANDS, VOICE_TYPES, parseZoom, bandLabel, voiceLabel } from "./metrics.js";
+import { BANDS, parseZoom, bandLabel } from "./metrics.js";
 import { t } from "./i18n.js";
 import { OscilloscopeView } from "./scope.js";
 import { chooseFftSize, resampleSpectrum, findSpectrumPeaks } from "./spectrum-res.js";
@@ -115,80 +115,6 @@ export function drawBandMarkers(ctx, width, height, minHz, maxHz, vertical = fal
   ctx.restore();
 }
 
-/** Draws singing-voice range brackets on top of the band markers. */
-export function drawVoiceMarkers(ctx, width, height, minHz, maxHz, vertical = false) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const len = vertical ? height : width;
-  ctx.save();
-  ctx.font = monoFont(10 * dpr);
-  ctx.lineWidth = 1.5 * dpr;
-  const marks = [];
-  VOICE_TYPES.forEach((voice, i) => {
-    if (voice.max < minHz || voice.min > maxHz) return;
-    const a = freqToX(Math.max(voice.min, minHz), minHz, maxHz, len);
-    const b = freqToX(Math.min(voice.max, maxHz), minHz, maxHz, len);
-    marks.push({ voice, i, a, b, name: voiceLabel(voice.name) });
-  });
-  if (vertical) {
-    const gap = 12 * dpr;
-    const placed = marks.map((m) => ({ ...m, y: height - (m.a + m.b) / 2 }));
-    placed.sort((p, q) => p.y - q.y);
-    for (let i = 1; i < placed.length; i++) {
-      if (placed[i].y < placed[i - 1].y + gap) placed[i].y = placed[i - 1].y + gap;
-    }
-    for (let i = placed.length - 2; i >= 0; i--) {
-      if (placed[i].y > placed[i + 1].y - gap) placed[i].y = placed[i + 1].y - gap;
-    }
-    for (const m of placed) {
-      const yTop = height - m.b;
-      const yBot = height - m.a;
-      const x = 6 * dpr + m.i * 7 * dpr;
-      ctx.strokeStyle = m.voice.color;
-      ctx.fillStyle = m.voice.color;
-      ctx.globalAlpha = 0.95;
-      ctx.beginPath();
-      ctx.moveTo(x, yTop);
-      ctx.lineTo(x, yBot);
-      ctx.moveTo(x - 3 * dpr, yTop);
-      ctx.lineTo(x + 3 * dpr, yTop);
-      ctx.moveTo(x - 3 * dpr, yBot);
-      ctx.lineTo(x + 3 * dpr, yBot);
-      ctx.stroke();
-      const labelX = 52 * dpr;
-      ctx.textBaseline = "middle";
-      ctx.lineWidth = 3 * dpr;
-      ctx.strokeStyle = getThemeColors().window;
-      ctx.strokeText(m.name, labelX, clamp(m.y, 8 * dpr, height - 8 * dpr));
-      ctx.fillText(m.name, labelX, clamp(m.y, 8 * dpr, height - 8 * dpr));
-    }
-  } else {
-    for (const m of marks) {
-      const y = 40 * dpr + m.i * 12 * dpr;
-      ctx.strokeStyle = m.voice.color;
-      ctx.fillStyle = m.voice.color;
-      ctx.globalAlpha = 0.95;
-      ctx.lineWidth = 1.5 * dpr;
-      ctx.beginPath();
-      ctx.moveTo(m.a, y);
-      ctx.lineTo(m.b, y);
-      ctx.moveTo(m.a, y - 3 * dpr);
-      ctx.lineTo(m.a, y + 3 * dpr);
-      ctx.moveTo(m.b, y - 3 * dpr);
-      ctx.lineTo(m.b, y + 3 * dpr);
-      ctx.stroke();
-      const textW = ctx.measureText(m.name).width;
-      let labelX = m.b + 4 * dpr;
-      if (labelX + textW > width - 2 * dpr) labelX = Math.max(2 * dpr, m.a - textW - 4 * dpr);
-      ctx.textBaseline = "bottom";
-      ctx.lineWidth = 3 * dpr;
-      ctx.strokeStyle = getThemeColors().window;
-      ctx.strokeText(m.name, labelX, y - 1 * dpr);
-      ctx.fillText(m.name, labelX, y - 1 * dpr);
-    }
-  }
-  ctx.restore();
-}
-
 /** Frequency tick labels for the current view range. */
 export function drawFreqAxis(ctx, width, height, minHz, maxHz, vertical = false) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -286,7 +212,6 @@ export class VisualizerHost {
     this.canvas = canvas;
     this.mode = "fft";
     this.zoom = "20-20000";
-    this.voiceTypes = false;
     this.limitMax = 20000;
     this.presetRange = { minHz: 20, maxHz: 20000 };
     this.view = { minHz: 20, maxHz: 20000 };
@@ -312,10 +237,6 @@ export class VisualizerHost {
   desiredFftSize(sampleRate) {
     const { minHz, maxHz } = this.anim ? this.anim.to : this.view;
     return chooseFftSize({ minHz, maxHz, sampleRate, mode: this.mode, current: this.fftSize });
-  }
-
-  setVoiceTypes(on) {
-    this.voiceTypes = !!on;
   }
 
   setMode(mode) {
@@ -475,7 +396,6 @@ export class VisualizerHost {
         drawBandMarkers(ctx, w, h, minHz, maxHz);
         this.drawFft(ctx, w, h, frame, minHz, maxHz);
         drawNyquist(ctx, w, h, minHz, maxHz, nyquist);
-        if (this.voiceTypes) drawVoiceMarkers(ctx, w, h, minHz, maxHz);
         drawFreqAxis(ctx, w, h, minHz, maxHz);
         drawRangeReadout(ctx, w, minHz, maxHz);
         break;
@@ -484,7 +404,6 @@ export class VisualizerHost {
         drawNyquist(ctx, w, h, minHz, maxHz, nyquist, true);
         drawBandMarkers(ctx, w, h, minHz, maxHz, true);
         drawFreqAxis(ctx, w, h, minHz, maxHz, true);
-        if (this.voiceTypes) drawVoiceMarkers(ctx, w, h, minHz, maxHz, true);
         drawRangeReadout(ctx, w, minHz, maxHz);
         break;
       case "circular":
@@ -495,7 +414,6 @@ export class VisualizerHost {
         this.drawWaterfall(ctx, w, h, frame, minHz, maxHz);
         drawNyquist(ctx, w, h, minHz, maxHz, nyquist);
         drawBandMarkers(ctx, w, h, minHz, maxHz);
-        if (this.voiceTypes) drawVoiceMarkers(ctx, w, h, minHz, maxHz);
         drawFreqAxis(ctx, w, h, minHz, maxHz);
         drawRangeReadout(ctx, w, minHz, maxHz);
         break;

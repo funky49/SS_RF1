@@ -17,16 +17,6 @@ export const BANDS = [
   { name: "Brilliance", min: 6000, max: 20000, color: "#e26d5a" },
 ];
 
-/** Singing-voice ranges drawn as GRAPH spectrum markers. */
-export const VOICE_TYPES = [
-  { name: "Bass", min: 82, max: 330, color: "#9bb7ff" },
-  { name: "Baritone", min: 98, max: 392, color: "#6ec8ff" },
-  { name: "Tenor", min: 131, max: 523, color: "#7ee0c8" },
-  { name: "Alto", min: 175, max: 698, color: "#f0d36a" },
-  { name: "Mezzo-soprano", min: 220, max: 880, color: "#f0a36a" },
-  { name: "Soprano", min: 262, max: 1047, color: "#f08ab0" },
-];
-
 /** Approximate dB SPL examples for relative orientation (not calibrated). */
 const LOUDNESS_EXAMPLES = [
   { db: 20, key: "loud.whisper" },
@@ -53,21 +43,8 @@ const BAND_KEYS: Record<string, string> = {
   Brilliance: "band.brilliance",
 };
 
-const VOICE_KEYS: Record<string, string> = {
-  Bass: "voice.bass",
-  Baritone: "voice.baritone",
-  Tenor: "voice.tenor",
-  Alto: "voice.alto",
-  "Mezzo-soprano": "voice.mezzo",
-  Soprano: "voice.soprano",
-};
-
 export function bandLabel(name: string) {
   return t(BAND_KEYS[name] || name);
-}
-
-export function voiceLabel(name: string) {
-  return t(VOICE_KEYS[name] || name);
 }
 
 export function compareLoudness(approxDb: number) {

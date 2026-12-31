@@ -54,7 +54,6 @@ const els = {
   fullscreen: document.getElementById("btn-fullscreen"),
   resetPeak: document.getElementById("btn-reset-peak"),
   graphPeakReset: document.getElementById("btn-graph-peak-reset"),
-  voiceTypes: document.getElementById("btn-voice-types"),
 };
 
 function showApp() {
@@ -237,9 +236,7 @@ viz.onActiveBandChange = syncBandButtons;
 syncBandButtons();
 
 function syncZoomEnabled() {
-  const on = !!viz.freqAxis();
-  els.zoomSelect.disabled = !on;
-  if (els.voiceTypes) els.voiceTypes.disabled = !on;
+  els.zoomSelect.disabled = !viz.freqAxis();
 }
 syncZoomEnabled();
 
@@ -292,12 +289,6 @@ function resetHolds() {
 
 els.resetPeak.addEventListener("click", resetHolds);
 els.graphPeakReset.addEventListener("click", () => viz.resetPeak());
-els.voiceTypes?.addEventListener("click", () => {
-  const on = els.voiceTypes.getAttribute("aria-pressed") !== "true";
-  els.voiceTypes.setAttribute("aria-pressed", on ? "true" : "false");
-  els.voiceTypes.classList.toggle("active", on);
-  viz.setVoiceTypes(on);
-});
 
 const HUM_STATUS = { none: "hum.none", possible: "hum.possible", likely: "hum.likely" };
 
