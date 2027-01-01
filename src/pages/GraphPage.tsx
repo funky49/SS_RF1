@@ -139,23 +139,7 @@ export function GraphPage({ hidden, ready }: { hidden: boolean; ready: boolean }
     <section id="panel-graph" className="panel" role="tabpanel" hidden={hidden}>
       <ZoomSprite />
       <div id="graph-stage" className={stageClass} ref={stageRef}>
-        <div className="graph-toolbar">
-          <label>
-            <span>{t("graph.view")}</span>
-            <select id="viz-select" value={mode} onChange={(ev) => onModeChange(ev.target.value)}>
-              {VIZ_MODES.map((item) => (
-                <option key={item} value={item}>{t(VIZ_KEYS[item])}</option>
-              ))}
-            </select>
-          </label>
-          <ZoomPicker value={zoom} disabled={!freqAxis} onChange={onZoomChange} />
-          <button id="btn-fullscreen" className="btn btn-ghost" type="button" onClick={() => { void toggleFullscreen(); }}>
-            {fullscreen ? t("graph.exitFull") : t("graph.fullscreen")}
-          </button>
-          <button id="btn-graph-peak-reset" className="btn btn-ghost" type="button" onClick={() => viz.resetPeak()}>
-            {t("graph.resetHold")}
-          </button>
-        </div>
+        <p className="brand-name graph-brand">SpectraSeer</p>
         <canvas
           id="viz-canvas"
           ref={canvasRef}
@@ -165,7 +149,26 @@ export function GraphPage({ hidden, ready }: { hidden: boolean; ready: boolean }
           data-mode={mode}
         />
         <ScopeControls host={viz} visible={scopeOn} />
-        <BandZoom host={viz} activeBand={activeBand} themeTick={themeTick} langTick={lang} zoom={zoom} />
+        <div className="graph-controls">
+          <div className="graph-toolbar">
+            <label>
+              <span>{t("graph.view")}</span>
+              <select id="viz-select" value={mode} onChange={(ev) => onModeChange(ev.target.value)}>
+                {VIZ_MODES.map((item) => (
+                  <option key={item} value={item}>{t(VIZ_KEYS[item])}</option>
+                ))}
+              </select>
+            </label>
+            <ZoomPicker value={zoom} disabled={!freqAxis} onChange={onZoomChange} />
+            <button id="btn-fullscreen" className="btn btn-ghost" type="button" onClick={() => { void toggleFullscreen(); }}>
+              {fullscreen ? t("graph.exitFull") : t("graph.fullscreen")}
+            </button>
+            <button id="btn-graph-peak-reset" className="btn btn-ghost" type="button" onClick={() => viz.resetPeak()}>
+              {t("graph.resetHold")}
+            </button>
+          </div>
+          <BandZoom host={viz} activeBand={activeBand} themeTick={themeTick} langTick={lang} zoom={zoom} />
+        </div>
       </div>
     </section>
   );

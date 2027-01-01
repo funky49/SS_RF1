@@ -237,11 +237,9 @@ export default function App() {
       <Splash hidden={splashHidden} />
       <div id="app" className={ready ? "app" : "app hidden"}>
         <TopBar
-          micState={micState}
-          micLabel={micLabel}
+          showStrip={tab !== "graph"}
           secureWarning={secureWarning}
           micError={micError}
-          onMicClick={() => { void onMicClick(); }}
         />
         <TabBar />
         <main className="panels">
@@ -261,6 +259,18 @@ export default function App() {
           <GraphPage hidden={tab !== "graph"} ready={ready} />
           <EtcPage hidden={tab !== "toys"} ready={ready} />
         </main>
+        <div className={micState === "on" ? "mic-bar mic-bar-on" : "mic-bar"}>
+          <button
+            id="btn-mic"
+            className="btn btn-mic"
+            type="button"
+            aria-pressed={micState === "on" ? "true" : "false"}
+            disabled={micState === "starting"}
+            onClick={() => { void onMicClick(); }}
+          >
+            {micLabel}
+          </button>
+        </div>
       </div>
     </>
   );

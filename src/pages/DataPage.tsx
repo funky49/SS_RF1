@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HumCard } from "../components/HumCard";
 import { LoudnessBlock } from "../components/LoudnessBlock";
 import { MetricCard } from "../components/MetricCard";
@@ -32,10 +32,20 @@ export function DataPage({
   const t = useT();
   const lang = useLang();
   const [defsOn, setDefsOn] = useState(false);
+  const [disclaimerOn, setDisclaimerOn] = useState(true);
+  const disclaimerSeen = useRef(false);
 
   useLayoutEffect(() => {
     clearData();
   }, []);
+
+  useEffect(() => {
+    if (!hidden) {
+      disclaimerSeen.current = true;
+      return;
+    }
+    if (disclaimerSeen.current) setDisclaimerOn(false);
+  }, [hidden]);
 
   useEffect(() => {
     if (ready) setDefsOn(!!loadSettings().showDefs);
@@ -54,7 +64,7 @@ export function DataPage({
 
   return (
     <section id="panel-data" className="panel" role="tabpanel" hidden={hidden}>
-      <p className="disclaimer">{t("data.disclaimer")}</p>
+      {disclaimerOn ? <p className="disclaimer">{t("data.disclaimer")}</p> : null}
       <MicPicker
         devices={devices}
         selectedId={selectedId}
