@@ -3,30 +3,16 @@ import { StripWave } from "./StripWave";
 export type MicUiState = "off" | "on" | "blocked" | "starting";
 
 type TopBarProps = {
-  micState: MicUiState;
-  micLabel: string;
+  showStrip: boolean;
   secureWarning: string;
   micError: string;
-  onMicClick: () => void;
 };
 
-export function TopBar({ micState, micLabel, secureWarning, micError, onMicClick }: TopBarProps) {
+export function TopBar({ showStrip, secureWarning, micError }: TopBarProps) {
+  if (!showStrip && !secureWarning && !micError) return null;
   return (
     <header className="topbar">
-      <div className="brand">
-        <span className="brand-name">SpectraSeer</span>
-        <button
-          id="btn-mic"
-          className="btn btn-mic"
-          type="button"
-          aria-pressed={micState === "on" ? "true" : "false"}
-          disabled={micState === "starting"}
-          onClick={onMicClick}
-        >
-          {micLabel}
-        </button>
-      </div>
-      <StripWave />
+      {showStrip ? <StripWave /> : null}
       <p id="secure-warning" className={secureWarning ? "secure-warning" : "secure-warning hidden"} role="status">
         {secureWarning}
       </p>
