@@ -5,6 +5,25 @@ import { getThemeColors } from "../utils/themeColors";
 import { formatHz, type VisualizerHost } from "../utils/visualizers";
 import { useT } from "../utils/useI18n";
 
+function bandNameParts(label: string) {
+  return label.split(/[\s-]+/).filter(Boolean);
+}
+
+function BandName({ label }: { label: string }) {
+  const parts = bandNameParts(label);
+  return (
+    <span className="band-btn-name">
+      <span className="band-btn-full">{label}</span>
+      {parts.length >= 2 ? (
+        <span className="band-btn-split" aria-hidden="true">
+          <span className="band-btn-line">{parts[0]}</span>
+          <span className="band-btn-line">{parts.slice(1).join(" ")}</span>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 type BandZoomProps = {
   host: VisualizerHost;
   activeBand: string;
@@ -39,7 +58,7 @@ export function BandZoom({ host, activeBand, themeTick, langTick, zoom }: BandZo
         aria-pressed={activeBand === ALL_BAND_KEY ? "true" : "false"}
         onClick={() => host.zoomToBand(ALL_BAND_KEY)}
       >
-        <span className="band-btn-name">{t("graph.all")}</span>
+        <BandName label={t("graph.all")} />
       </button>
       {BANDS.map((band) => {
         const on = activeBand === band.name;
@@ -55,7 +74,7 @@ export function BandZoom({ host, activeBand, themeTick, langTick, zoom }: BandZo
             disabled={!available}
             onClick={() => host.zoomToBand(band.name)}
           >
-            <span className="band-btn-name">{bandLabel(band.name)}</span>
+            <BandName label={bandLabel(band.name)} />
             <span className="band-btn-range">{`${formatHz(band.min)}–${formatHz(band.max)}`}</span>
           </button>
         );
