@@ -54,7 +54,6 @@ export function EtcPage({ hidden, ready }: { hidden: boolean; ready: boolean }) 
 
   return (
     <section id="panel-toys" className="panel" role="tabpanel" hidden={hidden}>
-      <SettingsPanel />
       <div className="toys-layout">
         <ToolNav tool={tool} onSelect={onSelect} />
         <div className="toy-panels">
@@ -72,6 +71,7 @@ export function EtcPage({ hidden, ready }: { hidden: boolean; ready: boolean }) 
           <ToolPeriodicity hidden={tool !== "periodicity"} />
         </div>
       </div>
+      <SettingsPanel />
     </section>
   );
 }

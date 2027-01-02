@@ -1,5 +1,8 @@
 /** Live top-strip waveform. Canvas drawing stays imperative; React only owns the element. */
 
+/** Display-only gain. Analyser samples and meter math stay unchanged. */
+export const STRIP_DISPLAY_GAIN = 8;
+
 function resizeCanvas(canvas: HTMLCanvasElement) {
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -29,7 +32,8 @@ export function drawStripWave(canvas: HTMLCanvasElement, timeData: Uint8Array | 
   const step = Math.max(1, Math.floor(timeData.length / w));
   for (let x = 0; x < w; x++) {
     const i = Math.min(timeData.length - 1, x * step);
-    const y = ((timeData[i] - 128) / 128) * (h * 0.4) + h / 2;
+    const gained = ((timeData[i] - 128) / 128) * STRIP_DISPLAY_GAIN;
+    const y = Math.max(0, Math.min(h - 1, gained * (h * 0.4) + h / 2));
     if (x === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
