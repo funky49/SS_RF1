@@ -1123,7 +1123,7 @@ label { color: var(--label-on-panel); }
 
 /* Settings */
 .settings-block {
-  margin-bottom: 0.85rem;
+  margin-top: 0.85rem;
   padding: 0.7rem 0.9rem;
   background: var(--bg-panel);
   color: var(--text-primary);
@@ -1373,8 +1373,9 @@ label { color: var(--label-on-panel); }
 
 @media (max-width: 799px) {
   .settings-block {
-    margin-bottom: 0.5rem;
-    padding: 0.45rem 0.55rem;
+    margin-top: 0.5rem;
+    margin-bottom: 0;
+    padding: 0.35rem 0.5rem;
   }
 
   .settings-block h2 { margin: 0 0 0.3rem; }
@@ -1408,19 +1409,19 @@ label { color: var(--label-on-panel); }
   }
 
   .settings-row .seg-btn {
-    padding: 0.3rem 0.45rem;
-    font-size: 0.78rem;
+    padding: 0.18rem 0.32rem;
+    font-size: 0.72rem;
+    min-height: 32px;
+    min-width: 32px;
   }
 
-  .settings-build { margin-top: 0.3rem; }
+  .settings-build { margin-top: 0.25rem; }
 
   .toys-layout {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
   }
-
-  .toy-panels { order: -1; }
 
   .toys-nav {
     display: grid;

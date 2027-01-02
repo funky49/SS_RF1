@@ -20,6 +20,7 @@ test("React ETC page keeps the toys panel, settings row, and tool ids", () => {
   const tabs = readFileSync(new URL("../src/components/TabBar.tsx", import.meta.url), "utf8");
   assert.match(page, /id="panel-toys"/);
   assert.match(page, /SettingsPanel/);
+  assert.ok(page.indexOf("toys-layout") < page.indexOf("<SettingsPanel"));
   assert.doesNotMatch(page, /shell\.pending/);
   assert.match(nav, /tools\.title/);
   assert.match(nav, /tools\.toylab/);
