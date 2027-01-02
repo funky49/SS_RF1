@@ -642,6 +642,43 @@ html.stage-fullscreen .mic-bar { display: none; }
   margin-top: 0.25rem;
 }
 
+@media (max-width: 699px) {
+  #panel-data .metric-value,
+  #panel-data #m-loudness { font-size: 1.1rem; }
+
+  #panel-data .metric-hold,
+  #panel-data .compare { font-size: 0.7rem; }
+
+  #panel-data .metric-label,
+  #panel-data .metrics-grid[data-sort="priority"] .loudness-block h2 { font-size: 0.64rem; }
+
+  #panel-data .hum-badge { font-size: 0.68rem; }
+
+  #panel-data .hum-stats,
+  #panel-data .hum-harm { font-size: 0.7rem; }
+
+  #panel-data .hum-note { font-size: 0.68rem; }
+
+  #panel-data .compare {
+    line-height: 1.3;
+    min-height: calc(2 * 1.3em);
+  }
+
+  #panel-data .metric-level,
+  #panel-data .metric-peak,
+  #panel-data .metric-rms,
+  #panel-data .metric-zcr,
+  #panel-data .metric-centroid { min-height: 59.1px; }
+
+  #panel-data .metric-pitch,
+  #panel-data .loudness-block { min-height: 170.8px; }
+
+  #panel-data .hum-card { min-height: 214.8px; }
+
+  #panel-data .metrics-grid[data-sort="priority"] .metric-hum,
+  #panel-data .metrics-grid[data-sort="meter"] .metric-hum { order: 9; }
+}
+
 /* GRAPH */
 .graph-controls {
   display: flex;
