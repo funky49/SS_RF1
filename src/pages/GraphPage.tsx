@@ -139,15 +139,18 @@ export function GraphPage({ hidden, ready }: { hidden: boolean; ready: boolean }
     <section id="panel-graph" className="panel" role="tabpanel" hidden={hidden}>
       <ZoomSprite />
       <div id="graph-stage" className={stageClass} ref={stageRef}>
-        <p className="brand-name graph-brand">SpectraSeer</p>
-        <canvas
-          id="viz-canvas"
-          ref={canvasRef}
-          width={900}
-          height={480}
-          aria-label={t("graph.visualizer")}
-          data-mode={mode}
-        />
+        <div className="graph-plot">
+          <p className="brand-name graph-brand">SpectraSeer</p>
+          <canvas
+            id="viz-canvas"
+            ref={canvasRef}
+            width={900}
+            height={480}
+            aria-label={t("graph.visualizer")}
+            data-mode={mode}
+          />
+        </div>
+        <BandZoom host={viz} activeBand={activeBand} themeTick={themeTick} langTick={lang} zoom={zoom} />
         <ScopeControls host={viz} visible={scopeOn} />
         <div className="graph-controls">
           <div className="graph-toolbar">
@@ -167,7 +170,6 @@ export function GraphPage({ hidden, ready }: { hidden: boolean; ready: boolean }
               {t("graph.resetHold")}
             </button>
           </div>
-          <BandZoom host={viz} activeBand={activeBand} themeTick={themeTick} langTick={lang} zoom={zoom} />
         </div>
       </div>
     </section>

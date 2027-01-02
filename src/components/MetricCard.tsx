@@ -6,13 +6,14 @@ type MetricCardProps = {
   valueId: string;
   holdId?: string;
   extraId?: string;
+  reading: string;
   def: ReactNode;
   children?: ReactNode;
 };
 
-export function MetricCard({ title, label, valueId, holdId, extraId, def, children }: MetricCardProps) {
+export function MetricCard({ title, label, valueId, holdId, extraId, reading, def, children }: MetricCardProps) {
   return (
-    <div className="metric" title={title}>
+    <div className={`metric metric-${reading}`} data-reading={reading} title={title}>
       <span className="metric-label">{label}</span>
       <span id={valueId} className="metric-value" />
       {holdId ? <span id={holdId} className="metric-hold" /> : null}
