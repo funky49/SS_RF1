@@ -4,6 +4,8 @@ import {
   LANG_KEY,
   LANGS,
   LEGACY_ZOOMS,
+  DATA_SORTS,
+  DEFAULT_DATA_SORT,
   PAINT_CACHE_KEYS,
   REWRITTEN_ZOOM,
   SETTINGS_DEFAULTS,
@@ -15,6 +17,7 @@ import {
   THEMES,
   UNITS_KEY,
   ZOOM_PRESETS,
+  type DataSort,
   type LangId,
   type TabId,
   type ThemeId,
@@ -29,6 +32,7 @@ export type Settings = {
   zoom: string;
   deviceId: string;
   showDefs?: boolean;
+  dataSort: DataSort;
   scope?: Record<string, unknown>;
   [key: string]: unknown;
 };
@@ -104,6 +108,10 @@ export function isTabValue(value: unknown): value is TabId {
   return typeof value === "string" && (TABS as readonly string[]).includes(value);
 }
 
+export function isDataSortValue(value: unknown): value is DataSort {
+  return typeof value === "string" && (DATA_SORTS as readonly string[]).includes(value);
+}
+
 function parseSettings(raw: string | null): Record<string, unknown> | null {
   if (!raw) return null;
   try {
@@ -141,6 +149,10 @@ export function normalizeSettings(raw: Record<string, unknown> | null): { settin
   const zoom = rewriteZoom(merged.zoom);
   if (merged.zoom !== zoom) {
     merged.zoom = zoom;
+    changed = true;
+  }
+  if (!isDataSortValue(merged.dataSort)) {
+    merged.dataSort = DEFAULT_DATA_SORT;
     changed = true;
   }
   return { settings: merged, changed };

@@ -3,7 +3,7 @@ import { useT } from "../utils/useI18n";
 export function HumCard() {
   const t = useT();
   return (
-    <div id="hum-card" className="metric metric-wide hum-card" data-status="none" title={t("hum.title")}>
+    <div id="hum-card" className="metric metric-wide hum-card metric-hum" data-reading="hum" data-status="none" title={t("hum.title")}>
       <span className="metric-label">{t("hum.label")}</span>
       <div className="hum-row">
         <span id="m-hum-status" className="hum-badge" />

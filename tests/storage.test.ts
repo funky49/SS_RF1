@@ -139,3 +139,16 @@ test("saved toys tab is kept", async () => {
   assert.equal(loadSettings().tab, "toys");
   assert.equal(loadSettings().tool, "leak");
 });
+
+test("missing or unknown dataSort falls back to priority and meter persists", async () => {
+  local.setItem(SETTINGS_KEY, JSON.stringify({ tab: "data", zoom: "20-20000" }));
+  await migrateLegacyStorage();
+  assert.equal(loadSettings().dataSort, "priority");
+
+  await saveSettings({ dataSort: "meter" });
+  assert.equal(loadSettings().dataSort, "meter");
+  assert.equal(JSON.parse(prefs.data.get(SETTINGS_KEY)!).dataSort, "meter");
+
+  await saveSettings({ dataSort: "nope" });
+  assert.equal(loadSettings().dataSort, "priority");
+});

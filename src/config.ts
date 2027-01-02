@@ -43,6 +43,12 @@ export type VizMode = (typeof VIZ_MODES)[number];
 export const DEFAULT_VIZ: VizMode = "fft";
 export const DEFAULT_TOOL = "info";
 
+export const DATA_SORT_PRIORITY = "priority";
+export const DATA_SORT_METER = "meter";
+export const DATA_SORTS = [DATA_SORT_PRIORITY, DATA_SORT_METER] as const;
+export type DataSort = (typeof DATA_SORTS)[number];
+export const DEFAULT_DATA_SORT: DataSort = DATA_SORT_PRIORITY;
+
 export const TOOLS_IDS = ["info", "sounds", "flashbang", "room", "rpm", "dose", "pitch"] as const;
 export const TOYLAB_IDS = ["mosquito", "aircraft", "leak", "bpm", "periodicity"] as const;
 export const TOOL_IDS = [...TOOLS_IDS, ...TOYLAB_IDS] as const;
@@ -117,4 +123,5 @@ export const SETTINGS_DEFAULTS = {
   viz: DEFAULT_VIZ,
   zoom: DEFAULT_ZOOM,
   deviceId: "",
+  dataSort: DEFAULT_DATA_SORT,
 };

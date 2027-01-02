@@ -7,7 +7,7 @@ type LoudnessBlockProps = {
 export function LoudnessBlock({ onReset }: LoudnessBlockProps) {
   const t = useT();
   return (
-    <div className="loudness-block">
+    <div className="loudness-block metric-loudness" data-reading="loudness">
       <h2>{t("data.loudness")}</h2>
       <div className="loudness-row">
         <div className="loudness-bar-wrap">
