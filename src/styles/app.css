@@ -894,6 +894,10 @@ html.stage-fullscreen .mic-bar { display: none; }
 
 .band-btn-range { font-size: 0.6rem; color: var(--instrument-muted); }
 
+.band-btn-split { display: none; }
+
+.band-btn-line { display: block; }
+
 .band-btn:disabled { opacity: 0.35; cursor: default; }
 
 .band-btn.active {
@@ -903,9 +907,34 @@ html.stage-fullscreen .mic-bar { display: none; }
 }
 
 @media (max-width: 799px) {
+  .band-zoom {
+    flex-wrap: nowrap;
+  }
+
   .band-btn {
-    flex: 1 1 calc(25% - 0.3rem);
-    min-width: 4.4rem;
+    position: relative;
+    flex: 0 0 auto;
+    min-width: 0;
+    height: var(--touch-target-min);
+    min-height: var(--touch-target-min);
+    padding: 0.2rem 0.18rem;
+    align-content: center;
+  }
+
+  .band-btn-range { display: none; }
+
+  .band-btn-name:has(.band-btn-split) .band-btn-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .band-btn-split {
+    display: grid;
+    justify-items: center;
+    line-height: 1.15;
   }
 }
 
