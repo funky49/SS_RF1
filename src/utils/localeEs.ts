@@ -101,6 +101,8 @@ const catalog: Record<string, string> = {
   "zoom.voice": "Voz humana",
   "zoom.hearing": "Audición humana",
   "zoom.cat": "Audición del gato",
+  "zoom.hearingShort": "Humana",
+  "zoom.catShort": "Gato",
   "graph.fullscreen": "Pantalla completa",
   "graph.exitFull": "Salir",
   "graph.resetHold": "Reiniciar retención",

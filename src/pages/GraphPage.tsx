@@ -139,7 +139,6 @@ export function GraphPage({ hidden, ready }: { hidden: boolean; ready: boolean }
     <section id="panel-graph" className="panel" role="tabpanel" hidden={hidden}>
       <ZoomSprite />
       <div id="graph-stage" className={stageClass} ref={stageRef}>
-        <BandZoom host={viz} activeBand={activeBand} themeTick={themeTick} langTick={lang} zoom={zoom} />
         <div className="graph-plot">
           <p className="brand-name graph-brand">SpectraSeer</p>
           <canvas
@@ -151,6 +150,7 @@ export function GraphPage({ hidden, ready }: { hidden: boolean; ready: boolean }
             data-mode={mode}
           />
         </div>
+        <BandZoom host={viz} activeBand={activeBand} themeTick={themeTick} langTick={lang} zoom={zoom} />
         <ScopeControls host={viz} visible={scopeOn} />
         <div className="graph-controls">
           <div className="graph-toolbar">

@@ -12,6 +12,11 @@ function isZoomPreset(value: string): value is ZoomPreset {
   return (ZOOM_PRESETS as readonly string[]).includes(value);
 }
 
+const PHONE_ZOOM_KEYS: Partial<Record<ZoomPreset, string>> = {
+  "20-20000": "zoom.hearingShort",
+  "20-64000": "zoom.catShort",
+};
+
 export function ZoomPicker({ value, disabled, onChange }: ZoomPickerProps) {
   const t = useT();
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -99,7 +104,10 @@ export function ZoomPicker({ value, disabled, onChange }: ZoomPickerProps) {
             <use href={`#zoom-icon-${meta.icon}`} />
           </svg>
           <span className="zoom-btn-copy">
-            <span className="zoom-name">{t(meta.key)}</span>
+            <span className="zoom-name">
+              <span className="zoom-name-full">{t(meta.key)}</span>
+              {PHONE_ZOOM_KEYS[preset] ? <span className="zoom-name-short">{t(PHONE_ZOOM_KEYS[preset]!)}</span> : null}
+            </span>
             <span className="zoom-range">{meta.range}</span>
           </span>
         </button>
